@@ -48,6 +48,8 @@ pub enum Fehler {
 }
 
 impl Fehler {
+    // Nur die wasm32-Zweige lesen Rufcodes des Hosts.
+    #[cfg(target_arch = "wasm32")]
     fn aus_code(n: i32) -> Fehler {
         match n {
             crate::rufcode::SPEICHER => Fehler::Ungueltig,
@@ -140,7 +142,11 @@ fn ablegen(schluessel: &str, wert: Option<&str>) -> Result<(), Fehler> {
         // SAFETY: Zeiger und Laengen gehoeren zu den lokalen Strings; Laenge
         // -1 heisst loeschen.
         let n = unsafe { speicher_schreiben(schluessel.as_ptr(), schluessel.len() as i32, ptr, len) };
-        if n < 0 { Err(Fehler::aus_code(n)) } else { Ok(()) }
+        if n < 0 {
+            Err(Fehler::aus_code(n))
+        } else {
+            Ok(())
+        }
     }
     #[cfg(not(target_arch = "wasm32"))]
     {

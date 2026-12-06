@@ -161,7 +161,11 @@ fn gefahr_hat_nachfrage() {
 #[test]
 fn graph_felder_wie_im_vertrag_und_fassung() {
     let v = vertrag();
-    let g = graph("g").knoten(knoten("a", "A", 1, 2).ausgang("ok")).knoten(knoten("b", "B", 3, 4).eingang("ein")).kante("a", "ok", "b", "ein").wert();
+    let g = graph("g")
+        .knoten(knoten("a", "A", 1, 2).ausgang("ok"))
+        .knoten(knoten("b", "B", 3, 4).eingang("ein"))
+        .kante("a", "ok", "b", "ein")
+        .wert();
     for k in g.as_object().unwrap().keys() {
         assert!(namen(&v["elemente"]["graph"]).contains(k), "graph.{k} nicht im Vertrag");
     }

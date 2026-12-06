@@ -8,10 +8,24 @@
 import { readFileSync } from 'node:fs';
 
 const vertrag = JSON.parse(readFileSync(new URL('../jhmod-modul/vertrag.json', import.meta.url), 'utf8'));
+const LINKER_GLOBALS = ['__data_end', '__heap_base'];
 const dateien = process.argv.slice(2);
 if (!dateien.length) {
   console.error('Aufruf: node werkzeuge/wasm-pruefen.mjs <modul.wasm> [...]');
   process.exit(2);
+}
+
+function benoetigteFassung(wert) {
+  let soll = vertrag.ansichtGrundfassung;
+  const gehe = v => {
+    if (Array.isArray(v)) v.forEach(gehe);
+    else if (v && typeof v === 'object') {
+      soll = Math.max(soll, vertrag.nurAbFassung[v.art] ?? 0);
+      Object.values(v).forEach(gehe);
+    }
+  };
+  gehe(wert);
+  return soll;
 }
 
 const fehler = [];
@@ -19,7 +33,13 @@ for (const datei of dateien) {
   const melde = satz => fehler.push(`${datei}: ${satz}`);
   const modul = new WebAssembly.Module(readFileSync(datei));
 
-  const exporte = WebAssembly.Module.exports(modul).map(e => e.name).sort();
+  // __data_end und __heap_base legt der Linker je nach rustc-Fassung als
+  // Globals dazu. Der Host fragt nur die Exporte des Vertrags ab, sie stoeren
+  // ihn nicht; alles andere muss genau dem Vertrag entsprechen.
+  const exporte = WebAssembly.Module.exports(modul)
+    .filter(e => !(e.kind === 'global' && LINKER_GLOBALS.includes(e.name)))
+    .map(e => e.name)
+    .sort();
   const erwartet = [...vertrag.exporte].sort();
   if (JSON.stringify(exporte) !== JSON.stringify(erwartet)) {
     melde(`Exporte ${exporte.join(', ')}; erwartet ${erwartet.join(', ')}`);
@@ -59,7 +79,10 @@ for (const datei of dateien) {
     const text = new TextDecoder('utf-8', { fatal: true })
       .decode(new Uint8Array(speicher.buffer, x.jhmod_ansicht_ptr(), laenge));
     const ansicht = JSON.parse(text);
-    if (ansicht.ansicht !== vertrag.ansicht) melde(`Ansicht-Fassung ${ansicht.ansicht}, erwartet ${vertrag.ansicht}`);
+    // Wie das SDK (graph::fassung): die Grundfassung, ausser ein Element braucht
+    // nach nurAbFassung eine hoehere.
+    const soll = benoetigteFassung(ansicht);
+    if (ansicht.ansicht !== soll) melde(`Ansicht-Fassung ${ansicht.ansicht}, erwartet ${soll}`);
   }
   if (!fehler.some(f => f.startsWith(datei))) console.log(`ok ${datei}`);
 }

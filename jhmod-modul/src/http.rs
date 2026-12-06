@@ -189,7 +189,10 @@ mod tests {
 
     #[test]
     fn anfrage_traegt_schluessel_nur_als_handle() {
-        let v = Anfrage::post("https://a.de/x", "{}").kopfzeile("Accept", "x").schluessel("Authorization", "mein-handle").als_json();
+        let v = Anfrage::post("https://a.de/x", "{}")
+            .kopfzeile("Accept", "x")
+            .schluessel("Authorization", "mein-handle")
+            .als_json();
         assert_eq!(v["methode"], "POST");
         assert_eq!(v["koerper"], "{}");
         assert_eq!(v["schluessel"]["Authorization"], "mein-handle");
@@ -206,7 +209,10 @@ mod tests {
                 json!({"ok": false, "code": "jhmod.http_origin_nicht_freigegeben", "message": "nein", "next": "Ein Mensch traegt sie ein."})
             }
         });
-        assert_eq!(senden(&Anfrage::get("https://frei.de/")).unwrap(), HttpAntwort { status: 200, koerper: "hallo".into() });
+        assert_eq!(
+            senden(&Anfrage::get("https://frei.de/")).unwrap(),
+            HttpAntwort { status: 200, koerper: "hallo".into() }
+        );
         match senden(&Anfrage::get("https://fremd.de/")) {
             Err(Fehler::Abgewiesen { code, next, .. }) => {
                 assert_eq!(code, "jhmod.http_origin_nicht_freigegeben");

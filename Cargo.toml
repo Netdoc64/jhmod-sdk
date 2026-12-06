@@ -1,0 +1,11 @@
+# JHMOD-SDK: die Crate jhmod-modul und ein Beispielmodul.
+[workspace]
+resolver = "2"
+members = ["jhmod-modul", "beispiele/zaehler"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,228 @@
+{
+  "ansicht": 2,
+  "dialog": {
+    "inhalt": [
+      {
+        "art": "formular",
+        "felder": [
+          {
+            "hilfe": "Wie der Eintrag heisst",
+            "id": "name",
+            "name": "Name",
+            "pflicht": true,
+            "typ": "text",
+            "wert": "A"
+          },
+          {
+            "id": "art",
+            "name": "Art",
+            "optionen": [
+              {
+                "text": "X",
+                "wert": "x"
+              },
+              {
+                "text": "Y",
+                "wert": "y"
+              }
+            ],
+            "pflicht": false,
+            "typ": "auswahl",
+            "wert": "x"
+          },
+          {
+            "fehler": "zu klein",
+            "id": "menge",
+            "name": "Menge",
+            "pflicht": false,
+            "typ": "zahl",
+            "wert": 3
+          },
+          {
+            "id": "an",
+            "name": "An",
+            "pflicht": false,
+            "typ": "schalter",
+            "wert": false
+          },
+          {
+            "id": "notiz",
+            "name": "Notiz",
+            "pflicht": false,
+            "typ": "bereich",
+            "wert": null
+          }
+        ],
+        "id": "f1",
+        "knoepfe": [
+          {
+            "art": "knopf",
+            "aus": false,
+            "id": "speichern",
+            "stil": "haupt",
+            "text": "Speichern"
+          }
+        ]
+      }
+    ],
+    "knoepfe": [
+      {
+        "art": "knopf",
+        "aus": false,
+        "id": "schliessen",
+        "stil": "normal",
+        "text": "Schliessen"
+      }
+    ],
+    "titel": "Bearbeiten"
+  },
+  "inhalt": [
+    {
+      "art": "hinweis",
+      "knopf": {
+        "art": "knopf",
+        "aus": false,
+        "id": "rueckgaengig",
+        "stil": "normal",
+        "text": "Rueckgaengig"
+      },
+      "text": "Gespeichert",
+      "ton": "ok"
+    },
+    {
+      "art": "text",
+      "text": "Ein Absatz",
+      "ton": "gedaempft"
+    },
+    {
+      "art": "schalter",
+      "id": "nur-offene",
+      "text": "Nur offene",
+      "wert": true
+    },
+    {
+      "art": "gruppe",
+      "id": "g1",
+      "info": "1 Eintrag",
+      "kinder": [
+        {
+          "art": "kachel",
+          "fakten": [
+            {
+              "name": "Groesse",
+              "wert": "3"
+            }
+          ],
+          "id": "k1",
+          "knoepfe": [
+            {
+              "art": "knopf",
+              "aus": false,
+              "id": "k1:weg",
+              "nachfrage": "Wirklich loeschen?",
+              "stil": "gefahr",
+              "text": "Loeschen"
+            },
+            {
+              "art": "knopf",
+              "aus": true,
+              "id": "k1:aus",
+              "stil": "normal",
+              "text": "Aus"
+            }
+          ],
+          "marken": [
+            {
+              "art": "marke",
+              "text": "offen",
+              "ton": "warnung"
+            }
+          ],
+          "titel": "Eintrag",
+          "untertitel": "zweite Zeile"
+        }
+      ],
+      "knoepfe": [
+        {
+          "art": "knopf",
+          "aus": false,
+          "id": "g1:alle",
+          "stil": "normal",
+          "text": "Alle"
+        }
+      ],
+      "titel": "Gruppe",
+      "zu": false
+    },
+    {
+      "art": "graph",
+      "id": "ablauf",
+      "kanten": [
+        {
+          "aus": "weiter",
+          "ein": "ein",
+          "nach": "n2",
+          "von": "n1"
+        }
+      ],
+      "knoten": [
+        {
+          "ausgaenge": [
+            "weiter"
+          ],
+          "eingaenge": [],
+          "id": "n1",
+          "titel": "Start",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "ausgaenge": [
+            "ok",
+            "fehler"
+          ],
+          "eingaenge": [
+            "ein"
+          ],
+          "id": "n2",
+          "titel": "Schritt",
+          "x": 200,
+          "y": 0
+        }
+      ]
+    }
+  ],
+  "leiste": [
+    {
+      "art": "suche",
+      "id": "suche",
+      "platzhalter": "filtern",
+      "wert": ""
+    },
+    {
+      "art": "auswahl",
+      "id": "filter",
+      "name": "Zeige",
+      "optionen": [
+        {
+          "text": "Alle",
+          "wert": "alle"
+        },
+        {
+          "text": "Offen",
+          "wert": "offen"
+        }
+      ],
+      "wert": "alle"
+    },
+    {
+      "art": "knopf",
+      "aus": false,
+      "hilfe": "Legt einen Eintrag an",
+      "id": "neu",
+      "stil": "haupt",
+      "text": "Neu"
+    }
+  ],
+  "titel": "Beispiel"
+}

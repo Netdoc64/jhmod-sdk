@@ -1,0 +1,10 @@
+# Vorlage fuer ein neues JHMOD-Modul:
+#   cargo generate --git https://github.com/Netdoc64/jhmod-sdk vorlage
+[template]
+cargo_generate_version = ">=0.18.0"
+ignore = ["target"]
+
+[placeholders.beschreibung]
+type = "string"
+prompt = "Was zeigt das Modul (ein Satz)?"
+default = "Ein JHMOD-Modul"

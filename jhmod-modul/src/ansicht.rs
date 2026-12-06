@@ -1,0 +1,354 @@
+//! Bauer fuer die strukturierte Ansicht v1 (`docs/ANSICHT.md`).
+//!
+//! Der Host prueft jede Ansicht gegen denselben Wortschatz (`vertrag.json`)
+//! und setzt nur Text; was hier nicht steht, weist er ab. Freies HTML gibt es
+//! nicht.
+
+use serde_json::{json, Map, Value};
+
+/// Die ganze Ansicht eines Moduls. Sie traegt Fassung 1, mit einem
+/// [`crate::graph::Graph`] Fassung 2.
+#[derive(Debug, Clone, Default)]
+pub struct Ansicht {
+    /// Ueberschrift.
+    pub titel: String,
+    /// Elemente der Kopfleiste (Suche, Auswahl, Knoepfe).
+    pub leiste: Vec<Value>,
+    /// Elemente des Inhalts.
+    pub inhalt: Vec<Value>,
+    /// Ein offener Dialog ueber dem Inhalt, siehe [`dialog`].
+    pub dialog: Option<Value>,
+}
+
+impl Ansicht {
+    /// Leere Ansicht mit Titel.
+    pub fn neu(titel: impl Into<String>) -> Ansicht {
+        Ansicht { titel: titel.into(), ..Ansicht::default() }
+    }
+
+    /// Die Ansicht als JSON-Wert.
+    pub fn wert(&self) -> Value {
+        let mut v = json!({
+            "ansicht": crate::ANSICHT,
+            "titel": self.titel,
+            "leiste": self.leiste,
+            "inhalt": self.inhalt,
+            "dialog": self.dialog.clone().unwrap_or(Value::Null),
+        });
+        v["ansicht"] = crate::graph::fassung(&v).max(crate::ANSICHT).into();
+        v
+    }
+
+    /// Die Ansicht als JSON-Text, so wie der Host sie liest.
+    pub fn json(&self) -> String {
+        self.wert().to_string()
+    }
+}
+
+fn mit(mut v: Value, k: &str, w: Option<Value>) -> Value {
+    if let (Some(w), Some(o)) = (w, v.as_object_mut()) {
+        o.insert(k.into(), w);
+    }
+    v
+}
+
+/// Ton von Text, Marke und Hinweis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ton {
+    /// Gewoehnlicher Text.
+    Normal,
+    /// Nebensache.
+    Gedaempft,
+    /// Information.
+    Info,
+    /// Erfolg, laeuft.
+    Ok,
+    /// Achtung.
+    Warnung,
+    /// Fehler; ein Hinweis mit diesem Ton wird als Alarm vorgelesen.
+    Fehler,
+    /// Abgeschaltet, nicht verfuegbar.
+    Aus,
+}
+
+impl Ton {
+    /// Alle Toene in der Reihenfolge des Vertrags.
+    pub const ALLE: [Ton; 7] = [Ton::Normal, Ton::Gedaempft, Ton::Info, Ton::Ok, Ton::Warnung, Ton::Fehler, Ton::Aus];
+
+    /// Name im JSON.
+    pub fn name(self) -> &'static str {
+        match self {
+            Ton::Normal => "normal",
+            Ton::Gedaempft => "gedaempft",
+            Ton::Info => "info",
+            Ton::Ok => "ok",
+            Ton::Warnung => "warnung",
+            Ton::Fehler => "fehler",
+            Ton::Aus => "aus",
+        }
+    }
+}
+
+/// Element `text`: ein Absatz.
+pub fn text(t: impl Into<String>, ton: Ton) -> Value {
+    json!({ "art": "text", "text": t.into(), "ton": ton.name() })
+}
+
+/// Element `marke`: ein kurzes Etikett, z. B. ein Zustand.
+pub fn marke(t: impl Into<String>, ton: Ton) -> Value {
+    json!({ "art": "marke", "text": t.into(), "ton": ton.name() })
+}
+
+/// Stil eines Knopfs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stil {
+    /// Hauptaktion.
+    Haupt,
+    /// Gewoehnlich.
+    Normal,
+    /// Gefaehrlich: der Host fragt mit `nachfrage`, bevor das Ereignis kommt.
+    Gefahr,
+}
+
+impl Stil {
+    /// Alle Stile in der Reihenfolge des Vertrags.
+    pub const ALLE: [Stil; 3] = [Stil::Haupt, Stil::Normal, Stil::Gefahr];
+
+    /// Name im JSON.
+    pub fn name(self) -> &'static str {
+        match self {
+            Stil::Haupt => "haupt",
+            Stil::Normal => "normal",
+            Stil::Gefahr => "gefahr",
+        }
+    }
+}
+
+/// Element `knopf`. Klick meldet [`crate::Ereignis::Knopf`] mit `id`.
+#[derive(Debug, Clone)]
+pub struct Knopf {
+    /// Eindeutig ueber die ganze Ansicht.
+    pub id: String,
+    /// Beschriftung, nicht leer.
+    pub text: String,
+    /// Stil.
+    pub stil: Stil,
+    /// Abgeschaltet.
+    pub aus: bool,
+    /// Erklaerung beim Zeigen.
+    pub hilfe: Option<String>,
+    /// Frage vor dem Ereignis; Pflicht bei [`Stil::Gefahr`].
+    pub nachfrage: Option<String>,
+}
+
+/// Neuer Knopf mit Stil `normal`.
+pub fn knopf(id: impl Into<String>, text: impl Into<String>) -> Knopf {
+    Knopf { id: id.into(), text: text.into(), stil: Stil::Normal, aus: false, hilfe: None, nachfrage: None }
+}
+
+impl Knopf {
+    /// Als Hauptaktion zeigen.
+    pub fn haupt(mut self) -> Self {
+        self.stil = Stil::Haupt;
+        self
+    }
+    /// Gefaehrlich: der Host fragt mit `nachfrage`, bevor das Ereignis kommt.
+    pub fn gefahr(mut self, nachfrage: impl Into<String>) -> Self {
+        self.stil = Stil::Gefahr;
+        self.nachfrage = Some(nachfrage.into());
+        self
+    }
+    /// Abschalten.
+    pub fn aus(mut self, aus: bool) -> Self {
+        self.aus = aus;
+        self
+    }
+    /// Erklaerung beim Zeigen.
+    pub fn hilfe(mut self, h: impl Into<String>) -> Self {
+        self.hilfe = Some(h.into());
+        self
+    }
+    /// Der Knopf als JSON-Element.
+    pub fn wert(&self) -> Value {
+        let v = json!({ "art": "knopf", "id": self.id, "text": self.text, "stil": self.stil.name(), "aus": self.aus });
+        let v = mit(v, "hilfe", self.hilfe.clone().map(Value::from));
+        mit(v, "nachfrage", self.nachfrage.clone().map(Value::from))
+    }
+}
+
+/// Mehrere Knoepfe als JSON-Liste.
+pub fn knoepfe(k: &[Knopf]) -> Vec<Value> {
+    k.iter().map(Knopf::wert).collect()
+}
+
+/// Element `gruppe`: aufklappbarer Abschnitt. Klick auf den Titel meldet
+/// [`crate::Ereignis::Knopf`] mit der `id` der Gruppe; auf- und zuklappen
+/// entscheidet das Modul (`zu`).
+pub fn gruppe(
+    id: impl Into<String>,
+    titel: impl Into<String>,
+    zu: bool,
+    info: Option<String>,
+    knoepfe_: &[Knopf],
+    kinder: Vec<Value>,
+) -> Value {
+    let v = json!({ "art": "gruppe", "id": id.into(), "titel": titel.into(), "zu": zu,
+                    "knoepfe": knoepfe(knoepfe_), "kinder": kinder });
+    mit(v, "info", info.map(Value::from))
+}
+
+/// Element `kachel`: eine Karte mit Marken, Fakten und Knoepfen.
+#[derive(Debug, Clone, Default)]
+pub struct Kachel {
+    /// Eindeutig ueber die ganze Ansicht.
+    pub id: String,
+    /// Ueberschrift.
+    pub titel: String,
+    /// Zweite Zeile.
+    pub untertitel: Option<String>,
+    /// Nur Elemente `marke` (siehe [`marke`]).
+    pub marken: Vec<Value>,
+    /// Name-Wert-Paare.
+    pub fakten: Vec<(String, String)>,
+    /// Knoepfe der Kachel.
+    pub knoepfe: Vec<Knopf>,
+}
+
+impl Kachel {
+    /// Die Kachel als JSON-Element.
+    pub fn wert(&self) -> Value {
+        let fakten: Vec<Value> = self.fakten.iter().map(|(n, w)| json!({ "name": n, "wert": w })).collect();
+        let v = json!({ "art": "kachel", "id": self.id, "titel": self.titel, "marken": self.marken,
+                        "fakten": fakten, "knoepfe": knoepfe(&self.knoepfe) });
+        mit(v, "untertitel", self.untertitel.clone().map(Value::from))
+    }
+}
+
+/// Element `suche`: meldet [`crate::Ereignis::Eingabe`] nach 250 ms Ruhe.
+pub fn suche(id: impl Into<String>, wert: impl Into<String>, platzhalter: impl Into<String>) -> Value {
+    json!({ "art": "suche", "id": id.into(), "wert": wert.into(), "platzhalter": platzhalter.into() })
+}
+
+/// Element `auswahl`: Liste `(wert, text)`; meldet [`crate::Ereignis::Eingabe`].
+pub fn auswahl(
+    id: impl Into<String>,
+    name: impl Into<String>,
+    wert: impl Into<String>,
+    optionen: &[(&str, &str)],
+) -> Value {
+    let optionen: Vec<Value> = optionen.iter().map(|(w, t)| json!({ "wert": w, "text": t })).collect();
+    json!({ "art": "auswahl", "id": id.into(), "name": name.into(), "wert": wert.into(), "optionen": optionen })
+}
+
+/// Element `schalter`: Ja/Nein; meldet [`crate::Ereignis::Eingabe`] mit
+/// `true`/`false`. Nie fuer Rechte: Rechte stellt nur der Host ein.
+pub fn schalter(id: impl Into<String>, text: impl Into<String>, wert: bool) -> Value {
+    json!({ "art": "schalter", "id": id.into(), "text": text.into(), "wert": wert })
+}
+
+/// Element `hinweis`: eine Meldung, optional mit einem Knopf.
+pub fn hinweis(t: impl Into<String>, ton: Ton, knopf_: Option<&Knopf>) -> Value {
+    let v = json!({ "art": "hinweis", "text": t.into(), "ton": ton.name() });
+    mit(v, "knopf", knopf_.map(Knopf::wert))
+}
+
+/// Typ eines Formularfelds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Feldtyp {
+    /// Eine Zeile Text.
+    Text,
+    /// Eine Zahl.
+    Zahl,
+    /// Auswahl aus `optionen`.
+    Auswahl,
+    /// Ja/Nein.
+    Schalter,
+    /// Mehrzeiliger Text.
+    Bereich,
+}
+
+impl Feldtyp {
+    /// Alle Feldtypen in der Reihenfolge des Vertrags.
+    pub const ALLE: [Feldtyp; 5] =
+        [Feldtyp::Text, Feldtyp::Zahl, Feldtyp::Auswahl, Feldtyp::Schalter, Feldtyp::Bereich];
+
+    /// Name im JSON.
+    pub fn name(self) -> &'static str {
+        match self {
+            Feldtyp::Text => "text",
+            Feldtyp::Zahl => "zahl",
+            Feldtyp::Auswahl => "auswahl",
+            Feldtyp::Schalter => "schalter",
+            Feldtyp::Bereich => "bereich",
+        }
+    }
+}
+
+/// Ein Feld eines [`formular`]s. `id` ist nur im eigenen Formular eindeutig.
+#[derive(Debug, Clone)]
+pub struct Feld {
+    /// Schluessel in [`crate::Ereignis::Formular`]`::werte`.
+    pub id: String,
+    /// Beschriftung.
+    pub name: String,
+    /// Typ.
+    pub typ: Feldtyp,
+    /// Startwert: nur Text, Zahl, Ja/Nein oder `null`.
+    pub wert: Value,
+    /// `(wert, text)` fuer [`Feldtyp::Auswahl`].
+    pub optionen: Vec<(String, String)>,
+    /// Erklaerung unter dem Feld.
+    pub hilfe: Option<String>,
+    /// Fehlermeldung unter dem Feld.
+    pub fehler: Option<String>,
+    /// Pflichtfeld (wird markiert, nicht vom Host geprueft).
+    pub pflicht: bool,
+}
+
+/// Neues Feld ohne Optionen, Hilfe und Fehler.
+pub fn feld(id: impl Into<String>, name: impl Into<String>, typ: Feldtyp, wert: Value) -> Feld {
+    Feld {
+        id: id.into(),
+        name: name.into(),
+        typ,
+        wert,
+        optionen: Vec::new(),
+        hilfe: None,
+        fehler: None,
+        pflicht: false,
+    }
+}
+
+impl Feld {
+    /// Das Feld als JSON.
+    pub fn wert(&self) -> Value {
+        let mut o = Map::new();
+        o.insert("id".into(), self.id.clone().into());
+        o.insert("name".into(), self.name.clone().into());
+        o.insert("typ".into(), self.typ.name().into());
+        o.insert("wert".into(), self.wert.clone());
+        o.insert("pflicht".into(), self.pflicht.into());
+        if !self.optionen.is_empty() {
+            let opt: Vec<Value> = self.optionen.iter().map(|(w, t)| json!({ "wert": w, "text": t })).collect();
+            o.insert("optionen".into(), opt.into());
+        }
+        if let Some(h) = &self.hilfe {
+            o.insert("hilfe".into(), h.clone().into());
+        }
+        if let Some(f) = &self.fehler {
+            o.insert("fehler".into(), f.clone().into());
+        }
+        Value::Object(o)
+    }
+}
+
+/// Element `formular`: meldet [`crate::Ereignis::Formular`] mit allen Werten.
+pub fn formular(id: impl Into<String>, felder: &[Feld], knoepfe_: &[Knopf]) -> Value {
+    let felder: Vec<Value> = felder.iter().map(Feld::wert).collect();
+    json!({ "art": "formular", "id": id.into(), "felder": felder, "knoepfe": knoepfe(knoepfe_) })
+}
+
+/// Dialog fuer [`Ansicht::dialog`].
+pub fn dialog(titel: impl Into<String>, inhalt: Vec<Value>, knoepfe_: &[Knopf]) -> Value {
+    json!({ "titel": titel.into(), "inhalt": inhalt, "knoepfe": knoepfe(knoepfe_) })
+}

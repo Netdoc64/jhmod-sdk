@@ -1,0 +1,16 @@
+[package]
+name = "jhmod-modul"
+# Hauptversion = Modul-ABI (VERSIONIERUNG.md). 4.y.z baut Module fuer ABI 4.
+version = "4.0.0"
+edition = "2021"
+description = "SDK fuer JHMOD-Module (ABI 4): Ereignisse, Werkzeugrufe, Speicher und strukturierte Ansicht fuer wasm32-Module"
+readme = "README.md"
+keywords = ["jhmod", "wasm", "module", "sdk", "plugin"]
+categories = ["wasm", "api-bindings"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Netdoc64/jhmod-sdk"
+homepage = "https://github.com/Netdoc64/jhmod-sdk"
+include = ["src/**", "tests/**", "vertrag.json", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+
+[dependencies]
+serde_json = "1"

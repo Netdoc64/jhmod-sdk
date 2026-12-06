@@ -1,0 +1,42 @@
+name: CI
+
+# Oeffentliches Repo: nur GitHub-Maschinen, keine eigenen Runner (fremde PRs
+# fuehren hier Code aus). Keine Geheimnisse in diesem Workflow; veroeffentlicht
+# wird von Hand (VERSIONIERUNG.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rust mit wasm32
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test
+      - run: cargo doc -p jhmod-modul --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Beispiel fuer wasm32 bauen und gegen den Vertrag pruefen
+        run: |
+          cargo build --release --target wasm32-unknown-unknown
+          node werkzeuge/wasm-pruefen.mjs target/wasm32-unknown-unknown/release/zaehler.wasm
+      - name: Vorlage erzeugen, bauen, pruefen
+        run: node werkzeuge/vorlage-pruefen.mjs
+      - run: cargo publish --dry-run -p jhmod-modul

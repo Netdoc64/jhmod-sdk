@@ -1,0 +1,129 @@
+# JHMOD-Module: ABI 3 und 4
+
+Ein ABI-3- oder ABI-4-Modul ist ein WebAssembly-Kernmodul (`wasm32-unknown-unknown`) für eine lange Sitzung im Modul-Host.
+Der Host gibt ihm Ereignisse. Das Modul darf dabei Werkzeuge des Hosts rufen und liefert danach seine Ansicht.
+Es hat weder Netz noch Dateien noch Zugriff auf Webseiten; alles, was es von außen braucht, kommt über
+Werkzeugrufe, und nur über die, die der Host ihm freigegeben hat.
+
+Ausgeliefert wird die `.wasm`-Datei. Eine Übersetzung für die Laufzeit des Hosts geschieht erst bei der
+Installation und ist nicht Sache des Moduls.
+
+Maschinenlesbar steht der Vertrag in [`jhmod-modul/vertrag.json`](../jhmod-modul/vertrag.json); dieses Dokument
+beschreibt ihn. Die Ansicht beschreibt [ANSICHT.md](ANSICHT.md).
+
+## Schnittstelle
+
+| Richtung | Name | Signatur | Bedeutung |
+|---|---|---|---|
+| Export | `memory` | Speicher | ein Speicher, wächst höchstens bis `speicherMaxBytes` |
+| Export | `jhmod_abi` | `() -> i32` | `3` oder `4`; die SDK-Crate ab Fassung 4 liefert `4` |
+| Export | `jhmod_puffer` | `(len) -> ptr` | Platz für das nächste Ereignis |
+| Export | `jhmod_ereignis` | `(ptr, len) -> rc` | Ereignis verarbeiten, `0` = ok |
+| Export | `jhmod_ansicht_ptr` / `_len` | `() -> i32` | Ansicht (JSON, UTF-8) nach dem Ereignis |
+| Import | `jhmod.rufen` | `(w_ptr, w_len, a_ptr, a_len) -> n` | Werkzeug rufen. `n >= 0` ist die Antwortlänge, sonst ein Rufcode (unten) |
+| Import | `jhmod.antwort` | `(ptr, cap) -> n` | letzte Antwort kopieren |
+| Import (ab ABI 4) | `jhmod.speicher_lesen` | `(k_ptr, k_len, ziel, cap) -> n` | Wert zum Schlüssel nach `ziel` kopieren; `n` ist die Länge, `-5` kein solcher Schlüssel, `-4` `cap` zu klein |
+| Import (ab ABI 4) | `jhmod.speicher_schreiben` | `(k_ptr, k_len, v_ptr, v_len) -> rc` | Wert ablegen und sichern, `0` = ok; `v_len = -1` löscht den Schlüssel; `-6` Speicher voll |
+| Import (ab ABI 4) | `jhmod.http` | `(a_ptr, a_len) -> n` | HTTP-Anfrage (JSON: `url`, `methode`, `kopfzeilen`, `koerper`, `schluessel`) an eine **freigegebene Origin**; Antwort wie bei `jhmod.rufen` mit `jhmod.antwort` abholen |
+
+### Netz (`jhmod.http`, ab ABI 4)
+
+Der Browser führt die Anfrage über die Netz-Fabrik des Profils aus (Proxy und VPN des Profils gelten, kein eigener
+Stack). Er erlaubt nur `https` und nur Origins, die ein Mensch im Freigabe-Eintrag des Moduls im Profil
+(Feld `origins`) eingetragen hat; die Installation trägt nie etwas ein. Ohne `origins` gibt es kein Netz. Weitere Regeln:
+keine Cookies, keine Weiterleitungen, Methoden `GET`, `POST`, `PUT`, `DELETE`, Antwort nur als UTF-8-Text. Schlüssel
+setzt der Browser aus einem Handle ein (`schluessel`: Kopfzeile → Handle); das Modul sieht nie einen Wert.
+
+Eine Abweisung ist eine normale Antwort `{"ok":false,"code":…,"message":…,"next":…}` mit einem dieser Codes:
+`jhmod.http_keine_origins`, `jhmod.http_origin_nicht_freigegeben`, `jhmod.http_anfrage_ungueltig`,
+`jhmod.http_schluessel_nicht_eingerichtet`, `jhmod.http_netz_fehler`, `jhmod.http_zeit`, `jhmod.http_antwort_zu_gross`.
+Grenzen: `httpJeEreignis` (zählt auch zu `rufeJeEreignis`; darüber `-2`), `httpAntwortMaxBytes` (ganze Antwort),
+`httpZeitSekunden`. Namen mit Punkt (`jhmod.…`) darf ein Modul nicht über `jhmod.rufen` rufen (`-1`).
+
+Andere Importe und Exporte weist der Host beim Laden ab. Das Makro `jhmod_modul!` der Crate erzeugt genau diese
+Exporte; selbst schreiben muss man sie nicht.
+
+### Rufcodes von `jhmod.rufen`
+
+| Code | Name im SDK | Bedeutung |
+|---|---|---|
+| `-1` | `rufcode::SPEICHER` | Werkzeugname oder Argumente nicht lesbar (außerhalb des Speichers, Name länger als `werkzeugNameMax`) |
+| `-2` | `rufcode::ZU_VIELE` | mehr als `rufeJeEreignis` Rufe in einem Ereignis |
+| `-3` | `rufcode::HOST` | Host ohne Antwort (Zeitgrenze `rufZeitSekunden`, Abbruch, Fehler) |
+| `-4` | `rufcode::ZU_GROSS` | Argumente größer als `argsMaxBytes` |
+
+## Ereignisse (Host → Modul)
+
+```json
+{"art":"start"}
+{"art":"takt"}
+{"art":"zeitplan"}
+{"art":"halt"}
+{"art":"knopf","id":"plus:1"}
+{"art":"eingabe","id":"suche","wert":"erst"}
+{"art":"formular","id":"anlegen","knopf":"speichern","werte":{"name":"Zweiter"}}
+```
+
+| `art` | Wann |
+|---|---|
+| `start` | erstes Ereignis nach dem Laden |
+| `takt` | alle `taktSekunden`, nur solange die Ansicht sichtbar ist |
+| `zeitplan` | ab ABI 4, nur Klasse `lang`: alle `zeitplan`-Sekunden aus dem Freigabe-Eintrag, auch ohne offene Ansicht |
+| `halt` | ab ABI 4: der Host haelt das Modul an (Ende nach `jobLangMaxStunden`, Beenden, Abbruch); danach kommt nichts mehr |
+| `knopf` | Klick auf einen Knopf oder einen Gruppentitel; bei Stil `gefahr` erst nach Ja auf die Nachfrage des Hosts |
+| `eingabe` | Suche (nach 250 ms Ruhe), Auswahl oder Schalter hat einen neuen Wert |
+| `formular` | ein Formular wurde mit einem seiner Knöpfe abgeschickt; `werte` enthält alle Felder |
+
+Eine unbekannte Art liefert das SDK als `Ereignis::Anderes`; ein Modul ignoriert sie. So kann ein neuerer Host
+Ereignisse ergänzen, ohne ältere Module zu brechen.
+
+## Antwort eines Werkzeugs (Host → Modul)
+
+```json
+{"ok":true,"ergebnis":{"...":"..."}}
+{"ok":false,"code":"werkzeug_nicht_im_modul","message":"...","next":"..."}
+```
+
+Ein Modul darf nur die Werkzeuge rufen, die ihm der Host freigegeben hat; alles andere weist der Host mit `code`,
+`message` und `next` ab. Diese Abweisung kommt im SDK als `Antwort::Abgewiesen`. Ein gutes Modul zeigt `message`
+und `next` an, statt still zu scheitern.
+
+## Grenzen
+
+Die Werte stehen in `vertrag.json` unter `grenzen`. Sie gelten je Sitzung bzw. je Ereignis; der Host setzt sie
+durch, das Modul kann sie nicht ändern.
+
+| Grenze | Bedeutung |
+|---|---|
+| `treibstoffJeEreignis` | Rechenbudget je Ereignis (Einheit des Hosts) |
+| `rufeJeEreignis` | Werkzeugrufe je Ereignis |
+| `ereignisMaxBytes` | größtes Ereignis |
+| `argsMaxBytes` | größte Argumente eines Werkzeugrufs |
+| `antwortMaxBytes` | größte Antwort eines Werkzeugs |
+| `ansichtMaxBytes` | größte Ansicht (UTF-8) |
+| `speicherMaxBytes` | größter Speicher des Moduls |
+| `rufZeitSekunden` | längste Wartezeit auf eine Werkzeugantwort |
+| `taktSekunden` | Abstand der `takt`-Ereignisse |
+| `jobLangMaxStunden` | laengste Laufzeit einer Sitzung der Klasse `lang`; danach kommt `halt` |
+| `zeitplanMinSekunden` | kuerzester Abstand der `zeitplan`-Ereignisse |
+| `ansicht.*` | Tiefe, Elemente, Textlänge, ID-Länge, Listenlänge der Ansicht (ANSICHT.md) |
+
+Nach einer Falle (Budget aufgebraucht, Speicher, Fehler im Modul) nimmt die Sitzung nichts mehr an; der Host
+bietet einen Neustart an. Ein Modul hält deshalb jedes Ereignis kurz und schleift nicht.
+
+## Speicher je Modul (ab ABI 4)
+
+Ein ABI-4-Modul kann Textwerte ablegen, die über Neustarts bleiben. Jedes Modul hat seinen eigenen Speicher und
+sieht keinen fremden. Schlüssel sind nicht leer, höchstens `speicherSchluesselMaxBytes` Bytes lang und UTF-8. Alle
+Schlüssel und Werte zusammen dürfen `grenzen.speicherJeModulBytes` Bytes nicht überschreiten; sonst antwortet
+`jhmod.speicher_schreiben` mit `-6` und ändert nichts. Der Host sichert nach jedem Schreiben; meldet er einen
+Fehler, bleibt der alte Stand und das Modul bekommt `-3`.
+
+| Code | Name im SDK | Bedeutung |
+|---|---|---|
+| `-5` | `speicher::code::NICHT_GEFUNDEN` | Schlüssel nicht vorhanden (`lesen` gibt `None`) |
+| `-6` | `speicher::code::VOLL` | Speicher wäre größer als `speicherJeModulBytes` |
+
+Außerdem gelten `-1` bis `-4` aus der Tabelle der Rufcodes. Ein Modul für ABI 3 darf die Speicher-Importe nicht
+benutzen; der Host lehnt es dann beim Laden ab. Jeder Zugriff darf mit dem Host sprechen, zählt aber nicht gegen
+`rufeJeEreignis`.

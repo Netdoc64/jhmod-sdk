@@ -1,0 +1,23 @@
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "{{beschreibung}}"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Hauptversion = Modul-ABI. "4" heisst: jede 4.y.z, nie 5.
+jhmod-modul = "4"
+
+# Eigenstaendig, auch wenn der Ordner in einem anderen Workspace liegt.
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

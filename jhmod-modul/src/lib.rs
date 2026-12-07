@@ -6,7 +6,11 @@
 //! Exporte, die der Modul-Host erwartet. Ein Modul hat keine Dateien und kein eigenes Netz:
 //! Daten holt es mit [`werkzeug`], und der Host entscheidet, welche Werkzeuge es rufen darf. Was es behalten will, legt es mit
 //! [`speicher`] ab. Ins Netz geht es nur mit [`http`], zu Origins, die ein Mensch im Freigabe-Eintrag eingetragen hat. Was es zeigen will, gibt es als
-//! [`ansicht::Ansicht`] zurueck; den Wortschatz prueft der Host.
+//! [`ansicht::Ansicht`] zurueck; den Wortschatz prueft der Host. Editoren fuer
+//! Video bauen mit [`medien`] (Ansicht v3) und lesen deren Ereignisse mit
+//! [`medien::Medienereignis::aus`]. Laufende Werte aus einer freigegebenen
+//! Quelle des Hosts (etwa Hand-Punkte einer Kamera) liest es mit
+//! [`strom::Strom::aus`].
 //!
 //! Der Vertrag steht maschinenlesbar in [`VERTRAG`] (`vertrag.json`) und
 //! beschrieben in `docs/ABI3.md` und `docs/ANSICHT.md` des Repos.
@@ -45,7 +49,9 @@
 pub mod ansicht;
 pub mod graph;
 pub mod http;
+pub mod medien;
 pub mod speicher;
+pub mod strom;
 
 pub use serde_json::{json, Map, Value};
 
@@ -53,10 +59,11 @@ pub use serde_json::{json, Map, Value};
 pub const ABI: i32 = 4;
 
 /// Grundfassung der strukturierten Ansicht; mit einem [`graph::Graph`] erzeugt
-/// [`ansicht::Ansicht`] Fassung [`graph::FASSUNG`].
+/// [`ansicht::Ansicht`] Fassung [`graph::FASSUNG`], mit einem Element aus
+/// [`medien`] Fassung [`medien::FASSUNG`].
 pub const ANSICHT: u32 = 1;
 
-/// Der Vertrag von ABI 4 und Ansicht v1/v2 als JSON: Exporte, Importe,
+/// Der Vertrag von ABI 4 und Ansicht v1 bis v3 als JSON: Exporte, Importe,
 /// Ereignisse, Grenzen und Wortschatz der Ansicht. Hosts und Werkzeuge koennen
 /// sich dagegen pruefen.
 pub const VERTRAG: &str = include_str!("../vertrag.json");
@@ -201,11 +208,7 @@ pub fn werkzeug(name: &str, args: &Value) -> Antwort {
 }
 
 /// Ein Ereignis des Hosts.
-///
-/// `#[non_exhaustive]`: ein neuer Ereignistyp ist eine Nebenversion
-/// (VERSIONIERUNG.md). Ein `match` braucht darum immer einen Zweig `_`.
 #[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
 pub enum Ereignis {
     /// Erstes Ereignis nach dem Laden.
     Start,
@@ -240,19 +243,6 @@ pub enum Ereignis {
         /// Alle Felder: `id` des Felds -> Wert.
         werte: Map<String, Value>,
     },
-    /// Ein Wert aus einem Datenstrom des Hosts (Sensor, Geraet, Dienst), z. B.
-    /// erkannte Hand-Punkte. Nur fuer Quellen, die ein Mensch im
-    /// Freigabe-Eintrag des Moduls freigegeben hat. Das SDK prueft `daten`
-    /// nicht: das Schema gehoert der Quelle und ihrer Fassung `v`. Kommt eine
-    /// unbekannte Quelle oder Fassung, verwirft das Modul den Wert.
-    Strom {
-        /// Name der Quelle, z. B. `hand`.
-        quelle: String,
-        /// Fassung des Schemas von `daten`; `0`, wenn sie fehlt.
-        v: u32,
-        /// Der Wert selbst.
-        daten: Value,
-    },
     /// Unbekannte Art (neuerer Host): ignorieren.
     Anderes(Value),
 }
@@ -272,11 +262,6 @@ impl Ereignis {
                 id: s("id"),
                 knopf: s("knopf"),
                 werte: v.get("werte").and_then(Value::as_object).cloned().unwrap_or_default(),
-            },
-            Some("strom") => Ereignis::Strom {
-                quelle: s("quelle"),
-                v: v.get("v").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
-                daten: v.get("daten").cloned().unwrap_or(Value::Null),
             },
             _ => Ereignis::Anderes(v),
         }
@@ -374,7 +359,7 @@ mod tests {
         let v = vertrag();
         assert_eq!(v["abi"], json!(ABI));
         assert_eq!(v["ansichtGrundfassung"], json!(ANSICHT));
-        assert_eq!(v["ansicht"], json!(graph::FASSUNG));
+        assert_eq!(v["ansicht"], json!(medien::FASSUNG));
         assert_eq!(ansicht::Ansicht::neu("t").wert()["ansicht"], json!(ANSICHT));
     }
 
@@ -401,19 +386,6 @@ mod tests {
             assert!(!matches!(e, Ereignis::Anderes(_)), "Ereignisart {art} fehlt im SDK");
         }
         assert!(matches!(Ereignis::aus_json(json!({ "art": "neu" })), Ereignis::Anderes(_)));
-    }
-
-    #[test]
-    fn strom_ereignis() {
-        let e = Ereignis::aus_json(json!({ "art": "strom", "quelle": "hand", "v": 1, "daten": { "seq": 7 } }));
-        assert_eq!(e, Ereignis::Strom { quelle: "hand".into(), v: 1, daten: json!({ "seq": 7 }) });
-        let ohne = Ereignis::aus_json(json!({ "art": "strom", "quelle": "hand", "v": -1 }));
-        assert_eq!(ohne, Ereignis::Strom { quelle: "hand".into(), v: 0, daten: Value::Null });
-    }
-
-    #[test]
-    fn strom_felder_wie_im_vertrag() {
-        assert_eq!(vertrag()["ereignisse"]["strom"], json!(["art", "quelle", "v", "daten"]));
     }
 
     #[test]

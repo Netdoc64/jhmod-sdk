@@ -10,7 +10,8 @@ use std::collections::BTreeSet;
 
 use jhmod_modul::ansicht::*;
 use jhmod_modul::graph::{self, graph, knoten};
-use jhmod_modul::{json, Value, VERTRAG};
+use jhmod_modul::medien::{self, *};
+use jhmod_modul::{json, Ereignis, Value, VERTRAG};
 
 fn vertrag() -> Value {
     serde_json::from_str(VERTRAG).unwrap()
@@ -65,6 +66,9 @@ fn beispiel() -> Ansicht {
             .kante("n1", "weiter", "n2", "ein")
             .wert(),
     );
+    for e in medien_beispiel() {
+        a.inhalt.push(e);
+    }
     a.dialog = Some(dialog(
         "Bearbeiten",
         vec![formular("f1", &felder, &[knopf("speichern", "Speichern").haupt()])],
@@ -73,7 +77,29 @@ fn beispiel() -> Ansicht {
     a
 }
 
-/// Sammelt alle Elemente (mit `art`) und Felder einer Ansicht.
+/// Die Elemente der Ansicht v3, wie ein Video-Editor sie zeigt.
+fn medien_beispiel() -> Vec<Value> {
+    vec![
+        video("vid", "proxy.mp4", 0, 39500).position(12000).markierung(0, 39500).wert(),
+        zeitleiste("zl", 39500)
+            .position(12000)
+            .wellenform("wellenform.png")
+            .spur(spur("clip", "Clip").abschnitt(abschnitt("c3", 0, 39500, "Clip").ziehbar(true)))
+            .spur(spur("woerter", "Woerter").abschnitt(abschnitt("w10422", 120, 510, "Mueller")))
+            .spur(spur("ebenen", "Ebenen").abschnitt(abschnitt("e1", 0, 2500, "Sticker").ziehbar(true)))
+            .wert(),
+        buehne("bu", "proxy.mp4", "9:16")
+            .position(12000)
+            .kasten(kasten("rahmen", KastenArt::Rahmen, 0.42, 0.5, 0.316, 1.0).verschiebbar(true))
+            .kasten(kasten("e1", KastenArt::Ebene, 0.5, 0.18, 0.35, 0.12).verschiebbar(true).vorschau("bib-0042.png"))
+            .wert(),
+        textliste("tl", &[eintrag(10422, 120, "Mueller").geaendert(true), eintrag(10423, 510, "sagt")]),
+        bildwahl("bw", &[objekt("bib-0042", "Herz").vorschau("bib-0042.png"), objekt("bib-0043", "Stern")]),
+    ]
+}
+
+/// Sammelt alle Elemente (mit `art`) und Felder einer Ansicht. Kaesten tragen
+/// eine eigene `art` (rahmen, ebene) und sind keine Elemente.
 fn sammeln(v: &Value, elemente: &mut Vec<Value>, felder: &mut Vec<Value>) {
     match v {
         Value::Object(o) => {
@@ -83,8 +109,10 @@ fn sammeln(v: &Value, elemente: &mut Vec<Value>, felder: &mut Vec<Value>) {
             if let Some(Value::Array(fs)) = o.get("felder") {
                 felder.extend(fs.iter().cloned());
             }
-            for w in o.values() {
-                sammeln(w, elemente, felder);
+            for (k, w) in o {
+                if k != "kaesten" {
+                    sammeln(w, elemente, felder);
+                }
             }
         }
         Value::Array(a) => a.iter().for_each(|w| sammeln(w, elemente, felder)),
@@ -180,8 +208,140 @@ fn graph_felder_wie_im_vertrag_und_fassung() {
     let mut a = Ansicht::neu("t");
     a.inhalt.push(g);
     assert_eq!(a.wert()["ansicht"], json!(graph::FASSUNG));
-    assert_eq!(a.wert()["ansicht"], v["ansicht"]);
+    assert_eq!(v["nurAbFassung"]["graph"], json!(graph::FASSUNG));
     let mut b = Ansicht::neu("t");
     b.dialog = Some(dialog("d", vec![graph("h").wert()], &[]));
     assert_eq!(b.wert()["ansicht"], json!(graph::FASSUNG), "auch im Dialog");
+}
+
+/// Prueft die Schluessel eines Objekts gegen eine Liste des Vertrags.
+fn nur_vertrag(o: &Value, liste: &str) {
+    let v = vertrag();
+    let erlaubt = namen(&v[liste]);
+    for k in o.as_object().unwrap().keys() {
+        assert!(erlaubt.contains(k), "{liste}.{k} nicht im Vertrag");
+    }
+}
+
+#[test]
+fn medien_felder_wie_im_vertrag() {
+    let v = vertrag();
+    let e = medien_beispiel();
+    let arten: Vec<&str> = e.iter().map(|x| x["art"].as_str().unwrap()).collect();
+    assert_eq!(arten, medien::ARTEN.to_vec());
+    for art in medien::ARTEN {
+        assert_eq!(v["nurAbFassung"][art], json!(medien::FASSUNG), "{art} gilt ab Fassung 3");
+    }
+    nur_vertrag(&e[0]["markierung"], "markierung");
+    for s in e[1]["spuren"].as_array().unwrap() {
+        nur_vertrag(s, "spur");
+        for a in s["abschnitte"].as_array().unwrap() {
+            nur_vertrag(a, "abschnitt");
+        }
+    }
+    for k in e[2]["kaesten"].as_array().unwrap() {
+        nur_vertrag(k, "kasten");
+        assert!(namen(&v["kastenArten"]).contains(&k["art"].as_str().unwrap().to_string()));
+    }
+    for x in e[3]["eintraege"].as_array().unwrap() {
+        nur_vertrag(x, "eintrag");
+        assert!(x["id"].as_str().unwrap().bytes().all(|b| b.is_ascii_digit()), "Eintrag-id ist eine Zahl als Text");
+    }
+    for o in e[4]["objekte"].as_array().unwrap() {
+        nur_vertrag(o, "objekt");
+    }
+    assert_eq!(KastenArt::ALLE.map(KastenArt::name).to_vec(), namen(&v["kastenArten"]));
+    // Ohne Wellenform steht null, nicht nichts.
+    assert_eq!(zeitleiste("z", 1).wert()["wellenform"], Value::Null);
+    assert!(video("v", "a.mp4", 0, 1).wert().get("markierung").is_none());
+}
+
+#[test]
+fn medien_fassung_drei_nur_mit_medien() {
+    let v = vertrag();
+    let mut a = Ansicht::neu("t");
+    a.inhalt.push(text("x", Ton::Normal));
+    assert_eq!(a.wert()["ansicht"], json!(1));
+    a.inhalt.push(graph("g").wert());
+    assert_eq!(a.wert()["ansicht"], json!(2));
+    a.inhalt.push(textliste("tl", &[]));
+    assert_eq!(a.wert()["ansicht"], json!(medien::FASSUNG));
+    assert_eq!(a.wert()["ansicht"], v["ansicht"], "Fassung 3 ist die hoechste");
+    let mut b = Ansicht::neu("t");
+    b.inhalt.push(gruppe("g", "G", false, None, &[], vec![bildwahl("bw", &[])]));
+    assert_eq!(b.wert()["ansicht"], json!(medien::FASSUNG), "auch in einer Gruppe");
+    // Ein Kasten mit art rahmen allein hebt die Fassung nicht.
+    assert_eq!(medien::fassung(&json!({ "art": "rahmen" })), 1);
+}
+
+#[test]
+fn handles() {
+    for h in ["proxy.mp4", "p1_wellenform-2.png", "a"] {
+        assert!(handle_gueltig(h), "{h}");
+    }
+    for h in ["", ".x", "a/b", "a\\b", "a..b", "c:x", "a b", "ü"] {
+        assert!(!handle_gueltig(h), "{h}");
+    }
+}
+
+#[test]
+fn jedes_medienereignis_wird_gelesen() {
+    let v = vertrag();
+    let beispiele = [
+        json!({"art":"abspielkopf","id":"vid","position_ms":12500}),
+        json!({"art":"markiert","id":"vid","in_ms":800,"out_ms":38000}),
+        json!({"art":"abschnitt","id":"zl","spur":"clip","abschnitt":"c3","aktion":"gezogen","von_ms":800,"bis_ms":38000}),
+        json!({"art":"abschnitt","id":"zl","spur":"ebenen","abschnitt":"e1","aktion":"geteilt","bei_ms":1200}),
+        json!({"art":"kasten","id":"bu","kasten":"rahmen","x":0.40,"y":0.5,"b":0.316,"h":1.0}),
+        json!({"art":"wort","id":"tl","index":10422,"text":"Mueller"}),
+        json!({"art":"gewaehlt","id":"bw","objekt":"bib-0042"}),
+    ];
+    let mut arten = BTreeSet::new();
+    for b in &beispiele {
+        let art = b["art"].as_str().unwrap();
+        let felder = namen(&v["medienEreignisse"][art]);
+        for k in b.as_object().unwrap().keys() {
+            assert!(felder.contains(k), "{art}.{k} nicht im Vertrag");
+        }
+        if let Some(a) = b.get("aktion") {
+            assert!(namen(&v["abschnittAktionen"]).contains(&a.as_str().unwrap().to_string()));
+        }
+        // Der Host schickt es als Anderes; das SDK liest es typisiert.
+        let e = Ereignis::aus_json(b.clone());
+        assert!(matches!(e, Ereignis::Anderes(_)), "{art} bleibt Anderes (Rust-Schnittstelle bricht nicht)");
+        assert!(Medienereignis::aus(&e).is_some(), "{art} nicht gelesen");
+        arten.insert(art.to_string());
+    }
+    let alle: BTreeSet<String> = v["medienEreignisse"].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(arten, alle, "jede Ereignisart der Ansicht v3 hat ein Beispiel");
+
+    assert_eq!(
+        Medienereignis::aus_json(&beispiele[3]),
+        Some(Medienereignis::Abschnitt {
+            id: "zl".into(),
+            spur: "ebenen".into(),
+            abschnitt: "e1".into(),
+            aktion: Aktion::Geteilt { bei_ms: 1200 },
+        })
+    );
+    assert_eq!(
+        Medienereignis::aus_json(&beispiele[5]),
+        Some(Medienereignis::Wort { id: "tl".into(), index: 10422, text: "Mueller".into() })
+    );
+}
+
+#[test]
+fn kaputte_medienereignisse_sind_none() {
+    for b in [
+        json!({"art":"abspielkopf","id":"vid","position_ms":-1}),
+        json!({"art":"abspielkopf","id":"vid","position_ms":1.5}),
+        json!({"art":"abspielkopf","position_ms":1}),
+        json!({"art":"abschnitt","id":"zl","spur":"clip","abschnitt":"c3","aktion":"geschoben","bei_ms":1}),
+        json!({"art":"kasten","id":"bu","kasten":"rahmen","x":1.2,"y":0.5,"b":0.3,"h":1.0}),
+        json!({"art":"wort","id":"tl","index":"10422","text":"x"}),
+        json!({"art":"knopf","id":"x"}),
+    ] {
+        assert_eq!(Medienereignis::aus_json(&b), None, "{b}");
+    }
+    assert_eq!(Medienereignis::aus(&Ereignis::Takt), None);
 }

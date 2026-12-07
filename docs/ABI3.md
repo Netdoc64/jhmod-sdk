@@ -33,10 +33,17 @@ Stack). Er erlaubt nur `https` und nur Origins, die ein Mensch im Freigabe-Eintr
 (Feld `origins`) eingetragen hat; die Installation trägt nie etwas ein. Ohne `origins` gibt es kein Netz. Weitere Regeln:
 keine Cookies, keine Weiterleitungen, Methoden `GET`, `POST`, `PUT`, `DELETE`, Antwort nur als UTF-8-Text. Schlüssel
 setzt der Browser aus einem Handle ein (`schluessel`: Kopfzeile → Handle); das Modul sieht nie einen Wert.
+Welche Handles es gibt, steht im Freigabe-Eintrag des Moduls (`schluessel`: Handle, Dienstname, Origin, optional ein
+Vorsatz wie `"Bearer "`); jedes Handle gilt nur für seine eine Origin. Fehlt der Wert, fragt der Browser den Menschen
+einmal in einem eigenen Dialog und legt ihn auf diesem PC ab; danach fragt er nicht wieder, auch nicht ohne Fenster.
+Ohne Fenster und ohne gekoppelten Wert kommt `jhmod.http_schluessel_fehlt`.
 
 Eine Abweisung ist eine normale Antwort `{"ok":false,"code":…,"message":…,"next":…}` mit einem dieser Codes:
 `jhmod.http_keine_origins`, `jhmod.http_origin_nicht_freigegeben`, `jhmod.http_anfrage_ungueltig`,
-`jhmod.http_schluessel_nicht_eingerichtet`, `jhmod.http_netz_fehler`, `jhmod.http_zeit`, `jhmod.http_antwort_zu_gross`.
+`jhmod.http_schluessel_nicht_eingerichtet` (Host ohne Schlüsselablage), `jhmod.http_schluessel_unbekannt` (Handle nicht
+erklärt oder nicht für diese Origin), `jhmod.http_schluessel_fehlt` (nicht gekoppelt), `jhmod.http_schluessel_gebunden`
+(Eintrag gehört zu anderem Modul, Profil oder anderer Origin), `jhmod.http_schluessel_ablage` (Windows öffnet die Ablage
+nicht), `jhmod.http_netz_fehler`, `jhmod.http_zeit`, `jhmod.http_antwort_zu_gross`.
 Grenzen: `httpJeEreignis` (zählt auch zu `rufeJeEreignis`; darüber `-2`), `httpAntwortMaxBytes` (ganze Antwort),
 `httpZeitSekunden`. Namen mit Punkt (`jhmod.…`) darf ein Modul nicht über `jhmod.rufen` rufen (`-1`).
 
@@ -62,7 +69,6 @@ Exporte; selbst schreiben muss man sie nicht.
 {"art":"knopf","id":"plus:1"}
 {"art":"eingabe","id":"suche","wert":"erst"}
 {"art":"formular","id":"anlegen","knopf":"speichern","werte":{"name":"Zweiter"}}
-{"art":"strom","quelle":"hand","v":1,"daten":{"t_ms":5123456,"haende":[]}}
 ```
 
 | `art` | Wann |
@@ -70,32 +76,34 @@ Exporte; selbst schreiben muss man sie nicht.
 | `start` | erstes Ereignis nach dem Laden |
 | `takt` | alle `taktSekunden`, nur solange die Ansicht sichtbar ist |
 | `zeitplan` | ab ABI 4, nur Klasse `lang`: alle `zeitplan`-Sekunden aus dem Freigabe-Eintrag, auch ohne offene Ansicht |
-| `halt` | ab ABI 4: der Host haelt das Modul an (Ende nach `jobLangMaxStunden`, Beenden, Abbruch); danach kommt nichts mehr |
+| `halt` | ab ABI 4: der Host haelt das Modul an (Ende nach `jobLangMaxStunden`, geordnetes Beenden); danach kommt nichts mehr. Nur beim geordneten Ende darf das Modul im `halt` noch seine Ablage sichern. Bricht der Host das Modul sofort ab, gibt es keine Ablage mehr: dann sind alle Rufe gesperrt und ein `halt` ist nur ein Hinweis ohne Gewaehr |
 | `knopf` | Klick auf einen Knopf oder einen Gruppentitel; bei Stil `gefahr` erst nach Ja auf die Nachfrage des Hosts |
 | `eingabe` | Suche (nach 250 ms Ruhe), Auswahl oder Schalter hat einen neuen Wert |
 | `formular` | ein Formular wurde mit einem seiner Knöpfe abgeschickt; `werte` enthält alle Felder |
-| `strom` | ein neuer Wert einer Datenquelle des Hosts (Sensor, Gerät, Dienst), siehe unten |
+
+Eine unbekannte Art liefert das SDK als `Ereignis::Anderes`; ein Modul ignoriert sie. So kann ein neuerer Host
+Ereignisse ergänzen, ohne ältere Module zu brechen.
 
 ### Datenströme (`strom`)
 
+```json
+{"art":"strom","quelle":"hand","v":1,"daten":{"t_ms":5123456,"haende":[]}}
+```
+
 Ein Host kann einem Modul laufend Werte aus einer Quelle geben, etwa erkannte Hand-Punkte einer Kamera. Das Modul
-bekommt dabei nie das Gerät selbst, nur die Werte, die der Host daraus macht.
+bekommt dabei nie das Gerät selbst, nur die Werte, die der Host daraus macht. Felder: `vertrag.json` unter
+`stromEreignisse`. Das SDK liefert den Wert als `Ereignis::Anderes`; `strom::Strom::aus` liest ihn.
 
 - **Nur freigegebene Quellen.** Der Host schickt `strom` nur für Quellen, die ein Mensch im Freigabe-Eintrag des
   Moduls freigegeben hat; die Installation trägt keine ein. Ohne Freigabe kommt kein `strom`.
 - **Unabhängig von der Ansicht.** Anders als `takt` kommt `strom`, solange die Quelle läuft, auch ohne offene Ansicht.
 - **Neuester gewinnt.** Der Host stellt Werte nicht in eine Warteschlange: kommt ein neuer Wert, bevor das Modul den
-  vorigen verarbeitet hat, ersetzt er ihn. Ein Modul rechnet also mit Lücken und nimmt Zeiten aus `daten`, nicht aus
-  der Reihenfolge der Ereignisse (ein Modul hat keine eigene Uhr).
-- **Schema gehört der Quelle.** `quelle` nennt die Quelle, `v` die Fassung ihres Schemas, `daten` den Wert. Das SDK
-  liefert `daten` ungeprüft als `Ereignis::Strom`; das Modul prüft selbst und verwirft unbekannte Quellen und
-  Fassungen.
+  vorigen verarbeitet hat, ersetzt er ihn. Ein Modul rechnet mit Lücken und nimmt Zeiten aus `daten`, nicht aus der
+  Reihenfolge der Ereignisse; eine eigene Uhr hat es nicht.
+- **Schema gehört der Quelle.** `quelle` nennt die Quelle (nicht leer), `v` die Fassung ihres Schemas (ab 1),
+  `daten` den Wert. Das SDK prüft `daten` nicht; das Modul verwirft unbekannte Quellen und Fassungen selbst.
 - Es gelten die üblichen Grenzen, vor allem `ereignisMaxBytes` und `treibstoffJeEreignis`. Ein Modul hält die
   Verarbeitung eines Werts kurz: nach jedem Ereignis baut es auch seine Ansicht neu.
-
-Eine unbekannte Art liefert das SDK als `Ereignis::Anderes`; ein Modul ignoriert sie. So kann ein neuerer Host
-Ereignisse ergänzen, ohne ältere Module zu brechen. `Ereignis` ist `#[non_exhaustive]`: ein `match` darüber braucht
-einen Zweig `_`, damit ein neuer Ereignistyp in einer Nebenversion kein Modul am Übersetzen hindert.
 
 ## Antwort eines Werkzeugs (Host → Modul)
 

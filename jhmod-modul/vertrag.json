@@ -1,9 +1,9 @@
 {
-  "hinweis": "Maschinenlesbarer Vertrag von ABI 4 (ABI 3 bleibt ladbar) und Ansicht v1/v2 (v2 nur fuer die Art graph). Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
+  "hinweis": "Maschinenlesbarer Vertrag von ABI 4 (ABI 3 bleibt ladbar) und Ansicht v1 bis v3 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
   "abi": 4,
   "unterstuetzt": [3, 4],
   "abiAkzeptiert": [3, 4],
-  "ansicht": 2,
+  "ansicht": 3,
   "ansichtGrundfassung": 1,
   "exporte": ["memory", "jhmod_abi", "jhmod_puffer", "jhmod_ereignis", "jhmod_ansicht_ptr", "jhmod_ansicht_len"],
   "importe": { "jhmod": ["rufen", "antwort", "speicher_lesen", "speicher_schreiben", "http"] },
@@ -16,7 +16,7 @@
     "anfrage": ["url", "methode", "kopfzeilen", "koerper", "schluessel"],
     "methoden": ["GET", "POST", "PUT", "DELETE"],
     "antwort": ["status", "koerper"],
-    "codes": ["jhmod.http_keine_origins", "jhmod.http_origin_nicht_freigegeben", "jhmod.http_anfrage_ungueltig", "jhmod.http_schluessel_nicht_eingerichtet", "jhmod.http_netz_fehler", "jhmod.http_zeit", "jhmod.http_antwort_zu_gross"]
+    "codes": ["jhmod.http_keine_origins", "jhmod.http_origin_nicht_freigegeben", "jhmod.http_anfrage_ungueltig", "jhmod.http_schluessel_nicht_eingerichtet", "jhmod.http_schluessel_unbekannt", "jhmod.http_schluessel_fehlt", "jhmod.http_schluessel_gebunden", "jhmod.http_schluessel_ablage", "jhmod.http_netz_fehler", "jhmod.http_zeit", "jhmod.http_antwort_zu_gross"]
   },
   "werkzeugNameMax": 64,
   "ereignisse": {
@@ -26,9 +26,20 @@
     "halt": ["art"],
     "knopf": ["art", "id"],
     "eingabe": ["art", "id", "wert"],
-    "formular": ["art", "id", "knopf", "werte"],
+    "formular": ["art", "id", "knopf", "werte"]
+  },
+  "medienEreignisse": {
+    "abspielkopf": ["art", "id", "position_ms"],
+    "markiert": ["art", "id", "in_ms", "out_ms"],
+    "abschnitt": ["art", "id", "spur", "abschnitt", "aktion", "von_ms", "bis_ms", "bei_ms"],
+    "kasten": ["art", "id", "kasten", "x", "y", "b", "h"],
+    "wort": ["art", "id", "index", "text"],
+    "gewaehlt": ["art", "id", "objekt"]
+  },
+  "stromEreignisse": {
     "strom": ["art", "quelle", "v", "daten"]
   },
+  "abschnittAktionen": ["gezogen", "geteilt"],
   "antwort": {
     "ok": ["ok", "ergebnis"],
     "abgewiesen": ["ok", "code", "message", "next"]
@@ -75,12 +86,27 @@
     "auswahl": ["art", "id", "name", "wert", "optionen"],
     "schalter": ["art", "id", "text", "wert"],
     "formular": ["art", "id", "felder", "knoepfe"],
-    "graph": ["art", "id", "knoten", "kanten"]
+    "graph": ["art", "id", "knoten", "kanten"],
+    "video": ["art", "id", "medien", "position_ms", "von_ms", "bis_ms", "markierung"],
+    "zeitleiste": ["art", "id", "dauer_ms", "position_ms", "wellenform", "spuren"],
+    "buehne": ["art", "id", "medien", "position_ms", "seitenverhaeltnis", "kaesten"],
+    "textliste": ["art", "id", "eintraege"],
+    "bildwahl": ["art", "id", "objekte"]
   },
-  "nurAbFassung": { "graph": 2 },
+  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3 },
   "feld": ["id", "name", "typ", "wert", "optionen", "hilfe", "fehler", "pflicht"],
   "option": ["wert", "text"],
   "fakt": ["name", "wert"],
   "knoten": ["id", "titel", "x", "y", "eingaenge", "ausgaenge"],
-  "kante": ["von", "aus", "nach", "ein"]
+  "kante": ["von", "aus", "nach", "ein"],
+  "markierung": ["in_ms", "out_ms"],
+  "spur": ["id", "titel", "abschnitte"],
+  "abschnitt": ["id", "von_ms", "bis_ms", "text", "ziehbar"],
+  "kasten": ["id", "art", "x", "y", "b", "h", "verschiebbar", "vorschau"],
+  "kastenArten": ["rahmen", "ebene"],
+  "eintrag": ["id", "von_ms", "text", "geaendert"],
+  "objekt": ["id", "text", "vorschau"],
+  "handleMuster": "^(?!.*[.][.])[A-Za-z0-9][A-Za-z0-9._-]*$",
+  "eintragMuster": "^[0-9]{1,15}$",
+  "seitenverhaeltnisMuster": "^[1-9][0-9]?:[1-9][0-9]?$"
 }

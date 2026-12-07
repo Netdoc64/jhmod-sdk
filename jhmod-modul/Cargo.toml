@@ -1,9 +1,9 @@
 [package]
 name = "jhmod-modul"
 # Hauptversion = Modul-ABI (VERSIONIERUNG.md). 4.y.z baut Module fuer ABI 4.
-version = "4.0.0"
+version = "4.1.0"
 edition = "2021"
-description = "SDK fuer JHMOD-Module (ABI 4): Ereignisse, Werkzeugrufe, Speicher und strukturierte Ansicht fuer wasm32-Module"
+description = "SDK fuer JHMOD-Module (ABI 4): Ereignisse, Werkzeugrufe, Speicher und strukturierte Ansicht (v1 bis v3 mit Medien) fuer wasm32-Module"
 readme = "README.md"
 keywords = ["jhmod", "wasm", "module", "sdk", "plugin"]
 categories = ["wasm", "api-bindings"]

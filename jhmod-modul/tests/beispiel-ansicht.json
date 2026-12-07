@@ -1,5 +1,5 @@
 {
-  "ansicht": 2,
+  "ansicht": 3,
   "dialog": {
     "inhalt": [
       {
@@ -188,6 +188,127 @@
           "titel": "Schritt",
           "x": 200,
           "y": 0
+        }
+      ]
+    },
+    {
+      "art": "video",
+      "bis_ms": 39500,
+      "id": "vid",
+      "markierung": {
+        "in_ms": 0,
+        "out_ms": 39500
+      },
+      "medien": "proxy.mp4",
+      "position_ms": 12000,
+      "von_ms": 0
+    },
+    {
+      "art": "zeitleiste",
+      "dauer_ms": 39500,
+      "id": "zl",
+      "position_ms": 12000,
+      "spuren": [
+        {
+          "abschnitte": [
+            {
+              "bis_ms": 39500,
+              "id": "c3",
+              "text": "Clip",
+              "von_ms": 0,
+              "ziehbar": true
+            }
+          ],
+          "id": "clip",
+          "titel": "Clip"
+        },
+        {
+          "abschnitte": [
+            {
+              "bis_ms": 510,
+              "id": "w10422",
+              "text": "Mueller",
+              "von_ms": 120,
+              "ziehbar": false
+            }
+          ],
+          "id": "woerter",
+          "titel": "Woerter"
+        },
+        {
+          "abschnitte": [
+            {
+              "bis_ms": 2500,
+              "id": "e1",
+              "text": "Sticker",
+              "von_ms": 0,
+              "ziehbar": true
+            }
+          ],
+          "id": "ebenen",
+          "titel": "Ebenen"
+        }
+      ],
+      "wellenform": "wellenform.png"
+    },
+    {
+      "art": "buehne",
+      "id": "bu",
+      "kaesten": [
+        {
+          "art": "rahmen",
+          "b": 0.316,
+          "h": 1.0,
+          "id": "rahmen",
+          "verschiebbar": true,
+          "x": 0.42,
+          "y": 0.5
+        },
+        {
+          "art": "ebene",
+          "b": 0.35,
+          "h": 0.12,
+          "id": "e1",
+          "verschiebbar": true,
+          "vorschau": "bib-0042.png",
+          "x": 0.5,
+          "y": 0.18
+        }
+      ],
+      "medien": "proxy.mp4",
+      "position_ms": 12000,
+      "seitenverhaeltnis": "9:16"
+    },
+    {
+      "art": "textliste",
+      "eintraege": [
+        {
+          "geaendert": true,
+          "id": "10422",
+          "text": "Mueller",
+          "von_ms": 120
+        },
+        {
+          "geaendert": false,
+          "id": "10423",
+          "text": "sagt",
+          "von_ms": 510
+        }
+      ],
+      "id": "tl"
+    },
+    {
+      "art": "bildwahl",
+      "id": "bw",
+      "objekte": [
+        {
+          "id": "bib-0042",
+          "text": "Herz",
+          "vorschau": "bib-0042.png"
+        },
+        {
+          "id": "bib-0043",
+          "text": "Stern"
         }
       ]
     }

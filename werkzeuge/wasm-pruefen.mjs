@@ -1,7 +1,8 @@
 // Prueft ein gebautes Modul gegen den Vertrag (jhmod-modul/vertrag.json):
-// genau die Exporte, nur erlaubte Importe, jhmod_abi() = abi, und ein Ereignis
-// "start" liefert eine Ansicht der richtigen Fassung. Werkzeugrufe beantwortet
-// ein Ersatz mit einer Abweisung.
+// genau die Exporte, nur erlaubte Importe, jhmod_abi() = abi, und die
+// Ereignisse "start", "takt" und "strom" (unbekannte Quelle) liefern je eine
+// Ansicht der richtigen Fassung. Werkzeugrufe und http beantwortet ein Ersatz
+// mit einer Abweisung; der Speicher ist leer und nimmt Schreiben an.
 //
 //   node werkzeuge/wasm-pruefen.mjs <modul.wasm> [...]
 
@@ -51,21 +52,35 @@ for (const datei of dateien) {
 
   let speicher;
   const abweisung = new TextEncoder().encode(JSON.stringify({ ok: false, code: 'pruefung', message: 'kein Host', next: null }));
-  const instanz = new WebAssembly.Instance(modul, {
-    jhmod: {
-      rufen: () => abweisung.length,
-      antwort: (ptr, cap) => {
-        const n = Math.min(cap, abweisung.length);
-        new Uint8Array(speicher.buffer, ptr, n).set(abweisung.subarray(0, n));
-        return n;
-      },
+  // Ersatz fuer jeden Import des Vertrags. Was das Modul nicht importiert,
+  // ignoriert WebAssembly.Instance; fehlt hier einer, scheitert das Laden.
+  const ersatz = {
+    rufen: () => abweisung.length,
+    antwort: (ptr, cap) => {
+      const n = Math.min(cap, abweisung.length);
+      new Uint8Array(speicher.buffer, ptr, n).set(abweisung.subarray(0, n));
+      return n;
     },
-  });
+    speicher_lesen: () => vertrag.speicherCodes.nichtGefunden,
+    speicher_schreiben: () => 0,
+    http: () => abweisung.length,
+  };
+  const fehlt = (vertrag.importe.jhmod ?? []).filter(n => !(n in ersatz));
+  if (fehlt.length) {
+    console.error(`wasm-pruefen.mjs kennt Importe des Vertrags nicht: ${fehlt.join(', ')}`);
+    process.exit(2);
+  }
+  const instanz = new WebAssembly.Instance(modul, { jhmod: ersatz });
   const x = instanz.exports;
   speicher = x.memory;
   if (x.jhmod_abi() !== vertrag.abi) melde(`jhmod_abi() = ${x.jhmod_abi()}, erwartet ${vertrag.abi}`);
 
-  for (const ereignis of [{ art: 'start' }, { art: 'takt' }]) {
+  const probe = [
+    { art: 'start' },
+    { art: 'takt' },
+    { art: 'strom', quelle: 'pruefung.unbekannt', v: 1, daten: { wert: 1 } },
+  ];
+  for (const ereignis of probe) {
     const bytes = new TextEncoder().encode(JSON.stringify(ereignis));
     const ptr = x.jhmod_puffer(bytes.length);
     new Uint8Array(speicher.buffer, ptr, bytes.length).set(bytes);

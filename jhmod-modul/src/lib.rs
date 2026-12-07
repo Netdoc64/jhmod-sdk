@@ -201,7 +201,11 @@ pub fn werkzeug(name: &str, args: &Value) -> Antwort {
 }
 
 /// Ein Ereignis des Hosts.
+///
+/// `#[non_exhaustive]`: ein neuer Ereignistyp ist eine Nebenversion
+/// (VERSIONIERUNG.md). Ein `match` braucht darum immer einen Zweig `_`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Ereignis {
     /// Erstes Ereignis nach dem Laden.
     Start,
@@ -236,6 +240,19 @@ pub enum Ereignis {
         /// Alle Felder: `id` des Felds -> Wert.
         werte: Map<String, Value>,
     },
+    /// Ein Wert aus einem Datenstrom des Hosts (Sensor, Geraet, Dienst), z. B.
+    /// erkannte Hand-Punkte. Nur fuer Quellen, die ein Mensch im
+    /// Freigabe-Eintrag des Moduls freigegeben hat. Das SDK prueft `daten`
+    /// nicht: das Schema gehoert der Quelle und ihrer Fassung `v`. Kommt eine
+    /// unbekannte Quelle oder Fassung, verwirft das Modul den Wert.
+    Strom {
+        /// Name der Quelle, z. B. `hand`.
+        quelle: String,
+        /// Fassung des Schemas von `daten`; `0`, wenn sie fehlt.
+        v: u32,
+        /// Der Wert selbst.
+        daten: Value,
+    },
     /// Unbekannte Art (neuerer Host): ignorieren.
     Anderes(Value),
 }
@@ -255,6 +272,11 @@ impl Ereignis {
                 id: s("id"),
                 knopf: s("knopf"),
                 werte: v.get("werte").and_then(Value::as_object).cloned().unwrap_or_default(),
+            },
+            Some("strom") => Ereignis::Strom {
+                quelle: s("quelle"),
+                v: v.get("v").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
+                daten: v.get("daten").cloned().unwrap_or(Value::Null),
             },
             _ => Ereignis::Anderes(v),
         }
@@ -379,6 +401,19 @@ mod tests {
             assert!(!matches!(e, Ereignis::Anderes(_)), "Ereignisart {art} fehlt im SDK");
         }
         assert!(matches!(Ereignis::aus_json(json!({ "art": "neu" })), Ereignis::Anderes(_)));
+    }
+
+    #[test]
+    fn strom_ereignis() {
+        let e = Ereignis::aus_json(json!({ "art": "strom", "quelle": "hand", "v": 1, "daten": { "seq": 7 } }));
+        assert_eq!(e, Ereignis::Strom { quelle: "hand".into(), v: 1, daten: json!({ "seq": 7 }) });
+        let ohne = Ereignis::aus_json(json!({ "art": "strom", "quelle": "hand", "v": -1 }));
+        assert_eq!(ohne, Ereignis::Strom { quelle: "hand".into(), v: 0, daten: Value::Null });
+    }
+
+    #[test]
+    fn strom_felder_wie_im_vertrag() {
+        assert_eq!(vertrag()["ereignisse"]["strom"], json!(["art", "quelle", "v", "daten"]));
     }
 
     #[test]

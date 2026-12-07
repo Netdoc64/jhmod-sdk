@@ -27,13 +27,21 @@ ABI 4. Ein ABI-4-Host lädt auch ABI-3-Module; ein ABI-3-Host lädt kein ABI-4-M
 - `vertrag.json`: `ansicht` ist 2 (höchste Fassung), `ansichtGrundfassung` 1, `elemente.graph`, `knoten`,
   `kante`, `nurAbFassung` und die Grenzen `grenzen.ansicht.knotenMax` (200) und `kantenMax` (600).
 - Beispielansicht benutzt `graph`.
+- Datenströme: Ereignis `strom` mit `quelle`, `v` und `daten` (`Ereignis::Strom`) für laufende Werte aus einer
+  Quelle des Hosts (z. B. Hand-Punkte einer Kamera), nur für Quellen aus dem Freigabe-Eintrag, auch ohne offene
+  Ansicht, neuester Wert ersetzt einen unverarbeiteten. `vertrag.json`: `ereignisse.strom`.
+- `wasm-pruefen.mjs` stellt alle Importe des Vertrags bereit (`speicher_lesen`, `speicher_schreiben`, `http` als
+  Ersatz) und schickt zusätzlich ein `strom`-Ereignis einer unbekannten Quelle. Vorher scheiterte jedes Modul, das
+  den Speicher benutzt, schon beim Laden.
 - Lange Jobs: Ereignisse `Ereignis::Zeitplan` (Ausloeser ohne offene Ansicht, Klasse `lang`, Zeitplan aus dem
   Freigabe-Eintrag) und `Ereignis::Halt` (geordnet anhalten, Ablage sichern). `vertrag.json`: `ereignisse.zeitplan`,
   `ereignisse.halt` und die Grenzen `jobLangMaxStunden` (24) und `zeitplanMinSekunden` (60).
 
 ### Geändert
 
-- `ABI` ist 4; `jhmod_abi()` der Module liefert 4. Die Rust-Schnittstelle von ABI 3 bleibt unverändert.
+- `ABI` ist 4; `jhmod_abi()` der Module liefert 4. Die Rust-Schnittstelle von ABI 3 bleibt unverändert, bis auf:
+- `Ereignis` ist `#[non_exhaustive]`. Ein `match` braucht einen Zweig `_`; dafür bricht ein neuer Ereignistyp in
+  einer Nebenversion kein Modul (VERSIONIERUNG.md).
 - `Ansicht::wert()` schreibt Fassung 2 nur, wenn die Ansicht einen Graph enthält. Ein Modul mit Graph läuft erst auf
   einem Host, der Ansicht 2 kennt.
 

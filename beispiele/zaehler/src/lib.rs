@@ -125,7 +125,8 @@ impl Modul for Zaehler {
                     self.formular_offen = false;
                 }
             }
-            Ereignis::Formular { .. } | Ereignis::Anderes(_) => {}
+            // Strom, unbekannte Arten und kuenftige Ereignistypen: nichts zu tun.
+            _ => {}
         }
     }
 

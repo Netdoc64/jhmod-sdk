@@ -26,7 +26,8 @@
     "halt": ["art"],
     "knopf": ["art", "id"],
     "eingabe": ["art", "id", "wert"],
-    "formular": ["art", "id", "knopf", "werte"]
+    "formular": ["art", "id", "knopf", "werte"],
+    "strom": ["art", "quelle", "v", "daten"]
   },
   "antwort": {
     "ok": ["ok", "ergebnis"],

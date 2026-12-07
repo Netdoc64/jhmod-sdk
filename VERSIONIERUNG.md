@@ -10,7 +10,7 @@ auch Module für ABI 3 (`unterstuetzt` im Vertrag); ein ABI-3-Host lädt kein AB
 |---|---|---|
 | Neue ABI (Exporte, Importe, Bedeutung von Ereignis, Antwort oder Rufcodes ändert sich) | Hauptversion = neue ABI | ABI 5 → `5.0.0` |
 | Neue Fassung der Ansicht, die ein älterer Host ablehnt (`"ansicht": 2`) | neue Hauptversion | |
-| Neue Art, neues Feld oder neuer Wert in der Ansicht, neuer Ereignistyp | Nebenversion | `4.1.0` |
+| Neue Art, neues Feld oder neuer Wert in der Ansicht, neuer Ereignistyp (`Ereignis` ist `#[non_exhaustive]`) | Nebenversion | `4.1.0` |
 | Neue Hilfen in der Crate, die nichts am Draht ändern | Nebenversion | `4.1.0` |
 | Fehlerbehebung, Doku, Tests | Patch | `4.0.1` |
 | Änderung einer Grenze in `vertrag.json` | Nebenversion, im Changelog mit altem und neuem Wert | |

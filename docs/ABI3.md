@@ -62,6 +62,7 @@ Exporte; selbst schreiben muss man sie nicht.
 {"art":"knopf","id":"plus:1"}
 {"art":"eingabe","id":"suche","wert":"erst"}
 {"art":"formular","id":"anlegen","knopf":"speichern","werte":{"name":"Zweiter"}}
+{"art":"strom","quelle":"hand","v":1,"daten":{"t_ms":5123456,"haende":[]}}
 ```
 
 | `art` | Wann |
@@ -73,9 +74,28 @@ Exporte; selbst schreiben muss man sie nicht.
 | `knopf` | Klick auf einen Knopf oder einen Gruppentitel; bei Stil `gefahr` erst nach Ja auf die Nachfrage des Hosts |
 | `eingabe` | Suche (nach 250 ms Ruhe), Auswahl oder Schalter hat einen neuen Wert |
 | `formular` | ein Formular wurde mit einem seiner Knöpfe abgeschickt; `werte` enthält alle Felder |
+| `strom` | ein neuer Wert einer Datenquelle des Hosts (Sensor, Gerät, Dienst), siehe unten |
+
+### Datenströme (`strom`)
+
+Ein Host kann einem Modul laufend Werte aus einer Quelle geben, etwa erkannte Hand-Punkte einer Kamera. Das Modul
+bekommt dabei nie das Gerät selbst, nur die Werte, die der Host daraus macht.
+
+- **Nur freigegebene Quellen.** Der Host schickt `strom` nur für Quellen, die ein Mensch im Freigabe-Eintrag des
+  Moduls freigegeben hat; die Installation trägt keine ein. Ohne Freigabe kommt kein `strom`.
+- **Unabhängig von der Ansicht.** Anders als `takt` kommt `strom`, solange die Quelle läuft, auch ohne offene Ansicht.
+- **Neuester gewinnt.** Der Host stellt Werte nicht in eine Warteschlange: kommt ein neuer Wert, bevor das Modul den
+  vorigen verarbeitet hat, ersetzt er ihn. Ein Modul rechnet also mit Lücken und nimmt Zeiten aus `daten`, nicht aus
+  der Reihenfolge der Ereignisse (ein Modul hat keine eigene Uhr).
+- **Schema gehört der Quelle.** `quelle` nennt die Quelle, `v` die Fassung ihres Schemas, `daten` den Wert. Das SDK
+  liefert `daten` ungeprüft als `Ereignis::Strom`; das Modul prüft selbst und verwirft unbekannte Quellen und
+  Fassungen.
+- Es gelten die üblichen Grenzen, vor allem `ereignisMaxBytes` und `treibstoffJeEreignis`. Ein Modul hält die
+  Verarbeitung eines Werts kurz: nach jedem Ereignis baut es auch seine Ansicht neu.
 
 Eine unbekannte Art liefert das SDK als `Ereignis::Anderes`; ein Modul ignoriert sie. So kann ein neuerer Host
-Ereignisse ergänzen, ohne ältere Module zu brechen.
+Ereignisse ergänzen, ohne ältere Module zu brechen. `Ereignis` ist `#[non_exhaustive]`: ein `match` darüber braucht
+einen Zweig `_`, damit ein neuer Ereignistyp in einer Nebenversion kein Modul am Übersetzen hindert.
 
 ## Antwort eines Werkzeugs (Host → Modul)
 

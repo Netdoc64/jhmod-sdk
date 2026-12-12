@@ -41,11 +41,20 @@ Bau keinen Umweg.
 1. **Wunsch klären.** Frag nach: Was soll man sehen? Welche Knöpfe, Listen, Formulare? Woher kommen Daten (nur vom
    Menschen eingegeben, von einem Werkzeug des Hosts, aus dem Netz)? Soll es ohne offenes Fenster laufen (Klasse
    `lang` mit Zeitplan)? Soll eine KI es bedienen können (KI-Karte)?
-2. **Werkzeugrechner einrichten** (einmal je Rechner):
+2. **Werkzeugrechner prüfen** (einmal je Rechner). Gebraucht werden `cargo` und das Ziel `wasm32-unknown-unknown`:
 
    ```
-   rustup target add wasm32-unknown-unknown
+   cargo --version
+   rustc --print target-libdir --target wasm32-unknown-unknown
    ```
+
+   Der zweite Befehl nennt einen Ordner. Gibt es ihn, ist das Ziel da, und du machst mit Schritt 3 weiter. Fehlt er:
+   - mit `rustup`: `rustup target add wasm32-unknown-unknown`;
+   - ohne `rustup` (der Befehl ist unbekannt, Rust kam als eigenes Paket): Das ist kein Fehler. Sag dem Menschen, dass das
+     Ziel fehlt; er ergänzt es dort, woher sein Rust kommt.
+
+   Fehlt `cargo` ganz, sag auch das dem Menschen: Manche Hosts bieten ein passendes Rust an, sonst gibt es `rustup` beim
+   Rust-Projekt. Installiere nie von dir aus ein Rust oder `rustup`.
 
 3. **Zustand bauen.** In `src/lib.rs` ist `MeinModul` der Zustand. Er bleibt über alle Ereignisse einer Sitzung
    erhalten. Was einen Neustart überleben soll, legt das Modul mit `jhmod_modul::speicher` ab (siehe unten).
@@ -188,6 +197,17 @@ nur Arten der Fassung 1 vorkommen.
 | `bildwahl` | `id`, `objekte` | 3 | `medien::bildwahl(..)` |
 | `rahmen` | `id`, `seite`, `titel` | 4 | `rahmen::rahmen(..)` |
 | `bild` | `id`, `quelle`, `alt`, `klickbar` | 5 | `bild::bild(..)`, `bild::bild_klickbar(..)` |
+| `werkbank` | `id`, `knoten`, `kanten`, `gewaehlt`, `palette`, `seitentitel`, `seite`, `beschreiben` | 6 | `werkbank::Werkbank { .. }.wert()`, erst nach Ereignis `schirm` mit `ansicht` ≥ 6; `beschreiben`, `nummer`, `kennungen`, `kennung`, `entwurf` erst ab 7 |
+
+**Ältere Hosts.** Kennt der Host die Fassung einer Ansicht nicht, weist er die **ganze** Ansicht ab; der Mensch sieht
+eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
+
+- Bleib bei Fassung 1 bis 3, solange das Modul nicht mehr braucht. Die Vorlage nutzt Fassung 1.
+- `rahmen` und `bild` (Fassung 4 und 5) brauchen einen neueren Host. Sag das dem Menschen, bevor du sie einbaust.
+- `werkbank` (Fassung 6 und 7) zeigst du erst, wenn `werkbank::schirm(&e)` mindestens `werkbank::FASSUNG` bzw.
+  `werkbank::FASSUNG_BESCHREIBEN` nennt. Merk dir den Wert im Zustand. Ältere Hosts senden `schirm` nie: bis dahin
+  zeigst du Fassung 1 oder 2 (`graph`), und das Modul muss auch so nutzbar sein.
+- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf 6 oder 7.
 
 Ein Dialog: `a.dialog = Some(dialog(titel, inhalt, &knoepfe))`. Ein Formularfeld: `feld(id, name, Feldtyp::Text, json!(""))`,
 danach `.pflicht`, `.fehler`, `.hilfe`, `.optionen` setzen.
@@ -236,6 +256,9 @@ let id = zufall::bytes(16)?;                       // nur ABI 5 mit Fähigkeit z
 ## Manifest `jhmod.json`
 
 Kein anderes Feld ist erlaubt; ein unbekanntes Feld lässt die Paketprüfung des Hosts scheitern.
+Ältere Hosts kennen neuere Felder nicht (etwa `faehigkeiten`, `fernbedienung`, `grenzen`, `cdp`, `profile`, `bietet`)
+und weisen das Paket dann ab: nimm sie nur auf, wenn das Modul sie wirklich braucht, und sag dem Menschen, dass es
+einen neueren Host verlangt.
 
 | Manifest-Feld | Pflicht | Was hineingehört |
 |---|---|---|
@@ -260,7 +283,7 @@ Kein anderes Feld ist erlaubt; ein unbekanntes Feld lässt die Paketprüfung des
 | `nativ` | nein | nur bei `stufe` `"nativ"`: `begruendung` und `zugriffe` |
 | `cdp` | nein | Seiten, an die das Modul über seine eigenen Profile Befehle schicken will: `{"origins": [...]}`, nur `https://host`, mindestens eine; verlangt die Fähigkeit `cdp` (ab ABI 5) |
 | `profile` | nein | `{"hoechstens": n}`, wie viele eigene Profile das Modul haben darf, 1 bis 5 (Vorgabe 1); eine Anforderung, kein Recht |
-| `bietet` | nein | Namen von Werkzeugen, die das Modul Agenten anbietet; beginnen mit der Modulkennung (`-` als `_`); nur das Format, Weiterleitung und Freigabe liegen beim Host |
+| `bietet` | nein | Namen von Werkzeugen, die das Modul Agenten und anderen Modulen anbietet; beginnen mit der Modulkennung (`-` als `_`). Ein Ruf kommt als `Ereignis::Eingabe` (`id` = Werkzeug), die Antwort gibt `angebot::antworten`, gerufen nur bei einer `id` aus `bietet` (kein Bedienelement der Ansicht darf so heißen, sonst weist der Host die Ansicht ab); Weiterleitung und Freigabe liegen beim Host |
 
 Beispiel für ein einfaches Modul mit einem Werkzeug und KI-Karte:
 
@@ -384,13 +407,14 @@ Tests, die in der Vorlage stehen und bleiben sollen:
 |---|---|---|
 | Paketprüfung meldet `abi_passt_nicht` | `abi` im Manifest ≠ `abi = …` im Makro | beide gleich setzen |
 | Modul lädt nicht: Import `jhmod.zufall` | ABI 5 mit `zufall`, aber Fähigkeit fehlt oder ist nicht freigegeben | `"faehigkeiten": ["zufall"]` und den Menschen um Freigabe bitten, oder auf `zufall` verzichten |
+| Host meldet, die Fassung der Ansicht sei unbekannt | das Modul zeigt eine neuere Art, als der Host kennt | „Ältere Hosts“ im Abschnitt Ansicht |
 | Host weist die Ansicht ab | doppelte ID, unbekanntes Feld, `gefahr` ohne Nachfrage, Grenze überschritten | Bauer der Crate benutzen, IDs mit Präfix eindeutig machen (`plus:1`) |
 | `Antwort::Abgewiesen` mit `werkzeug_nicht_im_modul` | Werkzeug steht nicht in `werkzeuge` oder ist nicht freigegeben | ins Manifest eintragen; Freigabe macht der Mensch |
 | `jhmod.http_origin_nicht_freigegeben` | Origin nicht in `origins` oder nicht freigegeben | Origin eintragen; Freigabe macht der Mensch |
 | `Antwort::Fehler("zu viele Werkzeugrufe …")` | mehr als `rufeJeEreignis` Rufe in einem Ereignis | Rufe auf mehrere Ereignisse verteilen |
 | Sitzung nimmt nichts mehr an | Rechenbudget, Speicher oder Panik in einem Ereignis | Schleifen begrenzen, kein `unwrap()` auf Daten von außen |
 | `ki_werkzeug_unbekannt` | Wort mit `_` in Backticks in `ki.md`, das kein Werkzeug der Karte ist | Backticks weg oder Werkzeug in `ki.werkzeuge` aufnehmen |
-| `error[E0463]: can't find crate for core` | Ziel `wasm32-unknown-unknown` fehlt | `rustup target add wasm32-unknown-unknown` |
+| `error[E0463]: can't find crate for core` | Ziel `wasm32-unknown-unknown` fehlt | mit `rustup`: `rustup target add wasm32-unknown-unknown`; ohne: Schritt 2 |
 | `error: invalid character` in `package name`, aber der Befehl endet mit 0 | cargo liest beim Holen der Crate auch die Vorlage im Repo des SDK; ihr Name ist ein Platzhalter | nichts tun; es zählt der Exit-Code |
 | Test meldet „kein Ersatz gesetzt“ | Werkzeugruf im Test ohne `ersatz::setzen` | Antwort mit `jhmod_modul::ersatz::setzen` vorgeben |
 

@@ -1,5 +1,5 @@
 {
-  "ansicht": 5,
+  "ansicht": 7,
   "dialog": {
     "inhalt": [
       {
@@ -323,6 +323,82 @@
       "art": "bild",
       "id": "kb",
       "quelle": "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+    },
+    {
+      "art": "werkbank",
+      "beschreiben": "Was soll hier passieren?",
+      "gewaehlt": "n2",
+      "id": "wb",
+      "kanten": [
+        {
+          "aus": "weiter",
+          "ein": "ein",
+          "entwurf": true,
+          "kennung": "Z1",
+          "nach": "n2",
+          "text": "1",
+          "von": "n1"
+        }
+      ],
+      "knoten": [
+        {
+          "ausgaenge": [
+            "weiter"
+          ],
+          "eingaenge": [],
+          "farbe": "gelb",
+          "id": "n1",
+          "kennungen": [
+            "Z1"
+          ],
+          "nummer": "1",
+          "stand": "1",
+          "symbol": "blitz",
+          "titel": "Start",
+          "ton": "ok",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "ausgaenge": [],
+          "eingaenge": [
+            "ein"
+          ],
+          "entwurf": true,
+          "id": "n2",
+          "titel": "Abfrage",
+          "untertitel": "beispiel.test",
+          "x": 290,
+          "y": 0
+        }
+      ],
+      "palette": [
+        {
+          "farbe": "blau",
+          "gruppe": "Netz",
+          "hilfe": "Ruft eine Adresse ab",
+          "id": "http",
+          "symbol": "welt",
+          "titel": "HTTP"
+        }
+      ],
+      "seite": [
+        {
+          "art": "formular",
+          "felder": [
+            {
+              "id": "pfad",
+              "name": "Pfad",
+              "pflicht": false,
+              "typ": "text",
+              "wert": "/"
+            }
+          ],
+          "id": "wbf",
+          "knoepfe": []
+        }
+      ],
+      "seitentitel": "Abfrage"
     }
   ],
   "leiste": [

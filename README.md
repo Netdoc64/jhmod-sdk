@@ -9,7 +9,7 @@ Netz und keine Dateien; was es darf, legt der Host fest.
 | Crate `jhmod-modul` (Rust) | [`jhmod-modul/`](jhmod-modul/) |
 | Vertrag, maschinenlesbar | [`jhmod-modul/vertrag.json`](jhmod-modul/vertrag.json) |
 | ABI 3 bis 5: Exporte, Importe, Ereignisse, Grenzen | [`docs/ABI3.md`](docs/ABI3.md) |
-| Ansicht v1 bis v5: Wortschatz | [`docs/ANSICHT.md`](docs/ANSICHT.md) |
+| Ansicht v1 bis v7: Wortschatz | [`docs/ANSICHT.md`](docs/ANSICHT.md) |
 | Beispielmodul | [`beispiele/zaehler/`](beispiele/zaehler/) |
 | Vorlage für ein neues Modul-Repo | [`vorlage/`](vorlage/) |
 | Bauplan für Coding-Agenten (Claude Code, Codex, Gemini CLI) | [`vorlage/AGENTS.md`](vorlage/AGENTS.md), [`AGENTS.md`](AGENTS.md) |
@@ -21,10 +21,12 @@ Netz und keine Dateien; was es darf, legt der Host fest.
 cargo install cargo-generate
 cargo generate --git https://github.com/Netdoc64/jhmod-sdk vorlage --name mein-modul -d beschreibung="Ein Satz, was es zeigt"
 cd mein-modul
-rustup target add wasm32-unknown-unknown
 cargo test
 cargo build --release --target wasm32-unknown-unknown
 ```
+
+Dafür braucht dein Rust das Ziel `wasm32-unknown-unknown`. Mit `rustup` ergänzt du es einmal je Rechner:
+`rustup target add wasm32-unknown-unknown`. Kam dein Rust ohne `rustup`, muss es das Ziel schon mitbringen.
 
 Oder von Hand: eine `cdylib`-Crate mit der Abhängigkeit
 
@@ -34,6 +36,9 @@ jhmod-modul = { git = "https://github.com/Netdoc64/jhmod-sdk", version = "5" }
 
 (noch nicht auf crates.io), ein Typ mit `Modul`, dazu `jhmod_modul!(Typ, Typ::neu())`.
 Das Beispiel in der Crate-Doku und [`beispiele/zaehler`](beispiele/zaehler/src/lib.rs) zeigen alle Teile.
+
+Ohne `abi = …` im Makro meldet das Modul ABI 5. Hosts im Umlauf laden zum Teil nur ABI 3 und 4; nimm darum
+`jhmod_modul!(Typ, Typ::neu(), abi = 4)` wie die Vorlage, solange du ABI 5 nicht brauchst.
 
 Ausgeliefert wird die `.wasm`-Datei. Die Übersetzung für die Laufzeit des Hosts geschieht bei der Installation.
 

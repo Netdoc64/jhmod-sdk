@@ -49,6 +49,7 @@
 
 #![deny(missing_docs)]
 
+pub mod angebot;
 pub mod ansicht;
 pub mod bild;
 pub mod graph;
@@ -59,6 +60,7 @@ pub mod medien;
 pub mod rahmen;
 pub mod speicher;
 pub mod strom;
+pub mod werkbank;
 pub mod zufall;
 
 pub use serde_json::{json, Map, Value};
@@ -68,10 +70,11 @@ pub const ABI: i32 = 5;
 
 /// Grundfassung der strukturierten Ansicht; mit einem [`graph::Graph`] erzeugt
 /// [`ansicht::Ansicht`] Fassung [`graph::FASSUNG`], mit einem Element aus
-/// [`medien`] Fassung [`medien::FASSUNG`], mit einem [`rahmen`] Fassung [`rahmen::FASSUNG`], mit einem [`bild`] Fassung [`bild::FASSUNG`].
+/// [`medien`] Fassung [`medien::FASSUNG`], mit einem [`rahmen`] Fassung [`rahmen::FASSUNG`], mit einem [`bild`] Fassung [`bild::FASSUNG`],
+/// mit einer [`werkbank`] Fassung [`werkbank::FASSUNG`] oder [`werkbank::FASSUNG_BESCHREIBEN`].
 pub const ANSICHT: u32 = 1;
 
-/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v5 als JSON: Exporte, Importe,
+/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v7 als JSON: Exporte, Importe,
 /// Ereignisse, Grenzen und Wortschatz der Ansicht. Hosts und Werkzeuge koennen
 /// sich dagegen pruefen.
 pub const VERTRAG: &str = include_str!("../vertrag.json");
@@ -340,8 +343,7 @@ macro_rules! jhmod_modul {
                 }
                 let Some(wert) = $crate::__json_aus_bytes(puffer) else { return 2 };
                 let m = modul.get_or_insert_with(|| $neu);
-                $crate::Modul::ereignis(m, $crate::Ereignis::aus_json(wert));
-                *ansicht = $crate::Modul::ansicht(m).json().into_bytes();
+                *ansicht = $crate::angebot::__ereignis(m, wert);
                 0
             }
 
@@ -379,7 +381,7 @@ mod tests {
         let v = vertrag();
         assert_eq!(v["abi"], json!(ABI));
         assert_eq!(v["ansichtGrundfassung"], json!(ANSICHT));
-        assert_eq!(v["ansicht"], json!(bild::FASSUNG));
+        assert_eq!(v["ansicht"], json!(werkbank::FASSUNG_BESCHREIBEN));
         assert_eq!(ansicht::Ansicht::neu("t").wert()["ansicht"], json!(ANSICHT));
     }
 

@@ -1,9 +1,9 @@
 {
-  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v5 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
+  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v7 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
   "abi": 5,
   "unterstuetzt": [3, 4, 5],
   "abiAkzeptiert": [3, 4, 5],
-  "ansicht": 5,
+  "ansicht": 7,
   "ansichtGrundfassung": 1,
   "exporte": ["memory", "jhmod_abi", "jhmod_puffer", "jhmod_ereignis", "jhmod_ansicht_ptr", "jhmod_ansicht_len"],
   "importe": { "jhmod": ["rufen", "antwort", "speicher_lesen", "speicher_schreiben", "http", "zufall"] },
@@ -45,6 +45,11 @@
   "bildEreignisse": {
     "bildklick": ["art", "id", "x", "y"]
   },
+  "werkbankEreignisse": {
+    "schirm": ["art", "ansicht"],
+    "werkbank": ["art", "id", "tat", "knoten", "typ", "x", "y", "von", "aus", "nach", "ein", "text"]
+  },
+  "werkbankTaten": ["waehlen", "verschieben", "neu", "loeschen", "kopieren", "verbinden", "trennen", "zurueck", "vor", "beschreiben"],
   "stromEreignisse": {
     "strom": ["art", "quelle", "v", "daten"]
   },
@@ -104,14 +109,21 @@
     "textliste": ["art", "id", "eintraege"],
     "bildwahl": ["art", "id", "objekte"],
     "rahmen": ["art", "id", "seite", "titel"],
-    "bild": ["art", "id", "quelle", "alt", "klickbar"]
+    "bild": ["art", "id", "quelle", "alt", "klickbar"],
+    "werkbank": ["art", "id", "knoten", "kanten", "gewaehlt", "palette", "seitentitel", "seite", "beschreiben"]
   },
-  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5 },
+  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5, "werkbank": 6 },
+  "nurAbFassungFelder": { "werkbank": { "beschreiben": 7 }, "werkbankKnoten": { "nummer": 7, "kennungen": 7, "entwurf": 7 }, "werkbankKante": { "kennung": 7, "entwurf": 7 } },
   "feld": ["id", "name", "typ", "wert", "optionen", "hilfe", "fehler", "pflicht"],
   "option": ["wert", "text"],
   "fakt": ["name", "wert"],
   "knoten": ["id", "titel", "x", "y", "eingaenge", "ausgaenge"],
   "kante": ["von", "aus", "nach", "ein"],
+  "werkbankKnoten": ["id", "titel", "untertitel", "symbol", "farbe", "x", "y", "eingaenge", "ausgaenge", "ton", "stand", "nummer", "kennungen", "entwurf"],
+  "werkbankKante": ["von", "aus", "nach", "ein", "text", "kennung", "entwurf"],
+  "werkbankSorte": ["id", "titel", "gruppe", "symbol", "farbe", "hilfe"],
+  "werkbankSymbole": ["blitz", "uhr", "ablauf", "welt", "weiche", "stift", "filter", "teilen", "sammeln", "zahl", "zusammen", "modul", "nachricht", "glocke", "datei", "frage"],
+  "werkbankFarben": ["grau", "blau", "gruen", "gelb", "rot", "lila"],
   "markierung": ["in_ms", "out_ms"],
   "spur": ["id", "titel", "abschnitte"],
   "abschnitt": ["id", "von_ms", "bis_ms", "text", "ziehbar"],

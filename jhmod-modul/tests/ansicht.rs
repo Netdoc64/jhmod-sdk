@@ -13,6 +13,7 @@ use jhmod_modul::bild::{self, bild};
 use jhmod_modul::graph::{self, graph, knoten};
 use jhmod_modul::medien::{self, *};
 use jhmod_modul::rahmen::{self, rahmen};
+use jhmod_modul::werkbank::{self, Tat};
 use jhmod_modul::{json, Ereignis, Value, VERTRAG};
 
 fn vertrag() -> Value {
@@ -73,12 +74,65 @@ fn beispiel() -> Ansicht {
     }
     a.inhalt.push(rahmen("sb", "meine-seite", "Seite aus der Box"));
     a.inhalt.push(bild("kb", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "Kachelbild"));
+    a.inhalt.push(werkbank_beispiel().wert());
     a.dialog = Some(dialog(
         "Bearbeiten",
         vec![formular("f1", &felder, &[knopf("speichern", "Speichern").haupt()])],
         &[knopf("schliessen", "Schliessen")],
     ));
     a
+}
+
+/// Eine Werkbank (Ansicht v7) mit zwei verbundenen Knoten, Liste und Seitenteil.
+fn werkbank_beispiel() -> werkbank::Werkbank {
+    let t = String::from;
+    werkbank::Werkbank {
+        id: t("wb"),
+        knoten: vec![
+            werkbank::Knoten {
+                id: t("n1"),
+                titel: t("Start"),
+                symbol: t("blitz"),
+                farbe: t("gelb"),
+                ausgaenge: vec![t("weiter")],
+                ton: Some(Ton::Ok),
+                stand: t("1"),
+                nummer: t("1"),
+                kennungen: vec![t("Z1")],
+                ..Default::default()
+            },
+            werkbank::Knoten {
+                id: t("n2"),
+                titel: t("Abfrage"),
+                untertitel: t("beispiel.test"),
+                x: 290,
+                eingaenge: vec![t("ein")],
+                entwurf: true,
+                ..Default::default()
+            },
+        ],
+        kanten: vec![werkbank::Kante {
+            von: t("n1"),
+            aus: t("weiter"),
+            nach: t("n2"),
+            ein: t("ein"),
+            text: t("1"),
+            kennung: t("Z1"),
+            entwurf: true,
+        }],
+        gewaehlt: Some(t("n2")),
+        palette: vec![werkbank::Sorte {
+            id: t("http"),
+            titel: t("HTTP"),
+            gruppe: t("Netz"),
+            symbol: t("welt"),
+            farbe: t("blau"),
+            hilfe: t("Ruft eine Adresse ab"),
+        }],
+        seitentitel: t("Abfrage"),
+        seite: vec![formular("wbf", &[feld("pfad", "Pfad", Feldtyp::Text, json!("/"))], &[])],
+        beschreiben: t("Was soll hier passieren?"),
+    }
 }
 
 /// Die Elemente der Ansicht v3, wie ein Video-Editor sie zeigt.
@@ -218,6 +272,69 @@ fn graph_felder_wie_im_vertrag_und_fassung() {
     assert_eq!(b.wert()["ansicht"], json!(graph::FASSUNG), "auch im Dialog");
 }
 
+#[test]
+fn werkbank_wie_im_vertrag() {
+    let v = vertrag();
+    let w = werkbank_beispiel().wert();
+    w["knoten"].as_array().unwrap().iter().for_each(|k| nur_vertrag(k, "werkbankKnoten"));
+    w["kanten"].as_array().unwrap().iter().for_each(|k| nur_vertrag(k, "werkbankKante"));
+    w["palette"].as_array().unwrap().iter().for_each(|k| nur_vertrag(k, "werkbankSorte"));
+    assert!(w["knoten"][1].get("symbol").is_none(), "ohne Angabe gilt die Vorgabe des Hosts");
+    assert_eq!(werkbank::SYMBOLE.to_vec(), namen(&v["werkbankSymbole"]));
+    assert_eq!(werkbank::FARBEN.to_vec(), namen(&v["werkbankFarben"]));
+    assert_eq!(werkbank::TATEN.to_vec(), namen(&v["werkbankTaten"]));
+    assert_eq!(v["nurAbFassung"]["werkbank"], json!(werkbank::FASSUNG));
+    assert_eq!(v["nurAbFassungFelder"]["werkbank"]["beschreiben"], json!(werkbank::FASSUNG_BESCHREIBEN));
+    let fassung = |w: Value| {
+        let mut a = Ansicht::neu("t");
+        a.inhalt.push(w);
+        a.wert()["ansicht"].clone()
+    };
+    assert_eq!(fassung(w), json!(7));
+    // Ohne die neuen Felder zeichnet sie auch ein Host, der nur 6 kennt.
+    let mut alt = werkbank_beispiel();
+    alt.beschreiben.clear();
+    alt.knoten
+        .iter_mut()
+        .for_each(|k| *k = werkbank::Knoten { nummer: String::new(), kennungen: vec![], entwurf: false, ..k.clone() });
+    alt.kanten.iter_mut().for_each(|k| *k = werkbank::Kante { kennung: String::new(), entwurf: false, ..k.clone() });
+    alt.seite = vec![formular("f", &[feld("nummer", "Nummer", Feldtyp::Text, json!("1"))], &[])];
+    assert_eq!(fassung(alt.wert()), json!(6));
+    // Jedes neue Feld fuer sich verlangt 7.
+    for feld in ["nummer", "entwurf"] {
+        let mut w = alt.wert();
+        w["knoten"][0][feld] = json!("x");
+        assert_eq!(fassung(w), json!(7), "{feld}");
+    }
+    let mut w = alt.wert();
+    w["kanten"][0]["kennung"] = json!("Z1");
+    assert_eq!(fassung(w), json!(7));
+}
+
+#[test]
+fn werkbank_ereignisse_lesen() {
+    let e = |v: Value| Ereignis::aus_json(v);
+    // Jede Tat des Vertrags wird gelesen, wenn alle Felder da sind.
+    for tat in namen(&vertrag()["werkbankTaten"]) {
+        let v = e(json!({ "art": "werkbank", "id": "wb", "tat": tat, "knoten": "n1", "typ": "http", "x": 1.4, "y": -2,
+            "von": "n1", "aus": "weiter", "nach": "n2", "ein": "ein", "text": "Nur grosse" }));
+        assert_eq!(werkbank::tat(&v).map(|x| x.0), Some("wb"), "{tat}");
+    }
+    let v = e(json!({ "art": "werkbank", "id": "wb", "tat": "neu", "typ": "http", "x": 10.6, "y": 0 }));
+    assert_eq!(werkbank::tat(&v), Some(("wb", Tat::Neu { typ: "http", x: 11, y: 0, hinter: None, vor: None })));
+    for kaputt in [
+        json!({ "art": "werkbank", "id": "wb", "tat": "neu", "typ": "http", "x": 1e9, "y": 0 }),
+        json!({ "art": "werkbank", "id": "wb", "tat": "unbekannt" }),
+        json!({ "art": "werkbank", "id": "wb", "tat": "beschreiben", "x": 1, "y": 1 }),
+        json!({ "art": "werkbank", "id": "wb", "tat": "verbinden", "von": "n1" }),
+        json!({ "art": "bildklick", "id": "wb", "tat": "vor" }),
+    ] {
+        assert_eq!(werkbank::tat(&e(kaputt.clone())), None, "{kaputt}");
+    }
+    assert_eq!(werkbank::schirm(&e(json!({ "art": "schirm", "ansicht": 6 }))), Some(6));
+    assert_eq!(werkbank::schirm(&Ereignis::Start), None);
+}
+
 /// Prueft die Schluessel eines Objekts gegen eine Liste des Vertrags.
 fn nur_vertrag(o: &Value, liste: &str) {
     let v = vertrag();
@@ -262,7 +379,6 @@ fn medien_felder_wie_im_vertrag() {
 
 #[test]
 fn medien_fassung_drei_nur_mit_medien() {
-    let v = vertrag();
     let mut a = Ansicht::neu("t");
     a.inhalt.push(text("x", Ton::Normal));
     assert_eq!(a.wert()["ansicht"], json!(1));
@@ -276,7 +392,7 @@ fn medien_fassung_drei_nur_mit_medien() {
     assert_eq!(a.wert()["ansicht"], json!(4), "Rahmen: Fassung 4");
     a.inhalt.push(bild("kb", "data:image/png;base64,iVBORw0KGgo=", "Bild"));
     assert_eq!(a.wert()["ansicht"], json!(bild::FASSUNG));
-    assert_eq!(a.wert()["ansicht"], v["ansicht"], "Fassung 5 ist die hoechste");
+    assert_eq!(a.wert()["ansicht"], json!(5), "Bild: Fassung 5");
     let mut b = Ansicht::neu("t");
     b.inhalt.push(gruppe("g", "G", false, None, &[], vec![bildwahl("bw", &[])]));
     assert_eq!(b.wert()["ansicht"], json!(medien::FASSUNG), "auch in einer Gruppe");

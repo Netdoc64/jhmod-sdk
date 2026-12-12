@@ -1,4 +1,4 @@
-# Ansicht v1 bis v3
+# Ansicht v1 bis v5
 
 Ein Modul zeigt nichts selbst. Nach jedem Ereignis liefert es seine Ansicht als JSON mit festem Wortschatz; der
 Host prüft sie und baut sie aus Text zusammen. Freies HTML, Skripte und Stile gibt es nicht; Bilder und Videos nur in
@@ -25,6 +25,8 @@ Modul [`jhmod_modul::ansicht`](../jhmod-modul/src/ansicht.rs) erzeugen genau die
 | `formular` | `id`, `felder`, `knoepfe` | `formular()` | meldet `formular` mit allen Werten |
 | `graph` | `id`, `knoten`, `kanten` | `graph()` | **ab Fassung 2**, siehe unten; Klick auf einen Knoten meldet `knopf` mit `<graph-id>:<knoten-id>` |
 | `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl` | siehe Fassung 3 | `medien::*` | **ab Fassung 3** |
+| `rahmen` | `id`, `seite`, optional `titel` | `rahmen::rahmen()` | **ab Fassung 4**, siehe unten; kein Ereignis an das Modul |
+| `bild` | `id`, `quelle`, optional `alt`, optional `klickbar` | `bild::bild()`, `bild::bild_klickbar()` | **ab Fassung 5**, siehe unten; `bildklick` nur mit `klickbar` |
 
 Feld eines Formulars (`feld()`): `id`, `name`, `typ` (`text`, `zahl`, `auswahl`, `schalter`, `bereich`), `wert`,
 optional `optionen`, `hilfe`, `fehler`, `pflicht`. `wert` ist nur Text, Zahl, Ja/Nein oder leer.
@@ -119,6 +121,69 @@ Abspielkopf. Kästen ziehen, unten rechts skalieren; mit Fokus verschieben Pfeil
 
 Wie bei Fassung 2 trägt die Ansicht die Fassung selbst: `Ansicht::wert()` schreibt 3, sobald irgendwo eine dieser
 Arten steht.
+
+## Fassung 4: Rahmen
+
+`"ansicht": 4` erlaubt die Art `rahmen`: eine Seite des Hosts, in einer Box mit Brücke gezeigt. In Fassung 1 bis 3 ist
+sie unbekannt. Sonst gilt alles wie in Fassung 3.
+
+```json
+{"art":"rahmen","id":"sb","seite":"meine-seite","titel":"Seite aus der Box"}
+```
+
+- `seite` ist ein **Handle** des Hosts (gleiches Muster wie bei Medien), nie eine Adresse. Der Host löst ihn auf; kennt er
+  ihn nicht, zeigt er einen Platzhalter.
+- Die Box hat keinen eigenen Ursprung und keinen Referrer. Was die Seite über die Brücke darf (Funktionen, Mikrofon),
+  entscheidet allein der Host; das Modul kann es weder erweitern noch abfragen.
+- Nachrichten der Seite gehen an den Host, nicht an das Modul: es gibt kein Ereignis zu dieser Art.
+- Ein Host zeigt nie zwei Fassungen desselben Rahmens: ein neu aufgebauter Rahmen lädt seine Seite neu; der Host
+  setzt den Takt aus, solange ein Rahmen steht.
+- Ein Kasten der Bühne mit `art` `rahmen` ist kein Rahmen im Sinn dieser Art.
+
+`Ansicht::wert()` schreibt 4, sobald irgendwo ein Rahmen steht.
+
+## Fassung 5: Bild
+
+`"ansicht": 5` erlaubt die Art `bild`: ein eingebettetes Bild, etwa das Kachelbild eines Profils. In Fassung 1 bis 4
+ist sie unbekannt. Sonst gilt alles wie in Fassung 4.
+
+```json
+{"art":"bild","id":"kb","quelle":"data:image/jpeg;base64,/9j/4AAQSkZJRg==","alt":"Kachelbild"}
+```
+
+- `quelle` ist eine `data:`-Adresse mit `image/jpeg`, `image/png` oder `image/webp` in Base64 (`bildQuelleMuster` im
+  Vertrag), nie eine Web-Adresse: der Host lädt nichts nach, SVG gibt es nicht. Sie darf höchstens
+  `grenzen.ansicht.bildMax` Zeichen lang sein (100000; die ganze Ansicht bleibt unter `ansichtMaxBytes`).
+- `alt` beschreibt das Bild für Vorleser. Ohne `klickbar` meldet das Bild kein Ereignis; eine Aktion gehört
+  an einen Knopf der Kachel.
+- `klickbar: true` (Ja/Nein, sonst abgewiesen) macht das Bild anklickbar, etwa für eine Großansicht. Ein Klick meldet
+  `{"art":"bildklick","id":"kb","x":0.25,"y":0.5}`: `x` und `y` sind Anteile des Bildes von 0 bis 1, links oben ist
+  0/0 (Vertrag: `bildEreignisse`). Das Modul liest es mit `bild::Bildklick::aus()`; es kommt als `Ereignis::Anderes`.
+  Tastatur gibt es für das Bild selbst nicht; Tasten gehören an Knöpfe der Ansicht.
+- Der Host setzt `<img>` ohne Referrer und stilisiert es über den Design-Kern (`max-width` 100 %, Eckenradius); das
+  Modul setzt keinen Stil.
+- `bild::quelle_gueltig()` prüft eine Quelle vorab; `bild::jpeg_quelle()` setzt `data:image/jpeg;base64,` davor.
+- `vorschau` von Kästen und Objekten (Fassung 3) bleibt ein Handle und ist kein Bild dieser Art.
+
+`Ansicht::wert()` schreibt 5, sobald irgendwo ein Bild steht.
+
+## Handy (Fernbedienung)
+
+Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...]}`, dass es eine Handy-Ansicht hat. Ohne das Feld
+bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
+
+- Das Handy zeichnet nativ nur diese Arten: `text`, `knopf`, `gruppe`, `kachel`, `formular`, `graph`, `bild`.
+  `arten` nennt die Teilmenge, die das Modul auf dem Handy nutzt; sie ist eine Teilmenge dieses Wortschatzes.
+- Alles andere ignoriert das Handy (kein Platzhalter, kein Absturz): `marke`, `hinweis`, `suche`, `auswahl`,
+  `schalter`, `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`. Kein freies HTML, keine WebView,
+  keine Skript-Brücke.
+- Ereignisse wie am PC: `knopf` (mit der `id`; bei `graph` `<graph-id>:<knoten-id>`) und `formular` mit allen
+  Werten und dem gedrückten Knopf (`formular_knopf`). Das Handy schickt sie als Kanal-Art `modul_knopf`; der Host leitet sie an das Modul und liefert die
+  neue Ansicht zurück.
+- Ein Knopf mit Stil `gefahr` verlangt `nachfrage`, auch auf dem Handy; der Mensch bejaht sie dort, bevor das
+  Ereignis geht.
+- Das Feld gibt keine Rechte. Ob das Handy ein Modul bedienen darf, entscheidet allein ein Mensch am Host;
+  Werkzeuge, die etwas weitergeben, laufen dort über die Bestätigung.
 
 ## Regeln
 

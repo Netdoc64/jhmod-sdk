@@ -9,8 +9,10 @@
 use std::collections::BTreeSet;
 
 use jhmod_modul::ansicht::*;
+use jhmod_modul::bild::{self, bild};
 use jhmod_modul::graph::{self, graph, knoten};
 use jhmod_modul::medien::{self, *};
+use jhmod_modul::rahmen::{self, rahmen};
 use jhmod_modul::{json, Ereignis, Value, VERTRAG};
 
 fn vertrag() -> Value {
@@ -69,6 +71,8 @@ fn beispiel() -> Ansicht {
     for e in medien_beispiel() {
         a.inhalt.push(e);
     }
+    a.inhalt.push(rahmen("sb", "meine-seite", "Seite aus der Box"));
+    a.inhalt.push(bild("kb", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "Kachelbild"));
     a.dialog = Some(dialog(
         "Bearbeiten",
         vec![formular("f1", &felder, &[knopf("speichern", "Speichern").haupt()])],
@@ -266,7 +270,13 @@ fn medien_fassung_drei_nur_mit_medien() {
     assert_eq!(a.wert()["ansicht"], json!(2));
     a.inhalt.push(textliste("tl", &[]));
     assert_eq!(a.wert()["ansicht"], json!(medien::FASSUNG));
-    assert_eq!(a.wert()["ansicht"], v["ansicht"], "Fassung 3 ist die hoechste");
+    assert_eq!(a.wert()["ansicht"], json!(3), "Medien: Fassung 3");
+    a.inhalt.push(rahmen("sb", "meine-seite", "Seite"));
+    assert_eq!(a.wert()["ansicht"], json!(rahmen::FASSUNG));
+    assert_eq!(a.wert()["ansicht"], json!(4), "Rahmen: Fassung 4");
+    a.inhalt.push(bild("kb", "data:image/png;base64,iVBORw0KGgo=", "Bild"));
+    assert_eq!(a.wert()["ansicht"], json!(bild::FASSUNG));
+    assert_eq!(a.wert()["ansicht"], v["ansicht"], "Fassung 5 ist die hoechste");
     let mut b = Ansicht::neu("t");
     b.inhalt.push(gruppe("g", "G", false, None, &[], vec![bildwahl("bw", &[])]));
     assert_eq!(b.wert()["ansicht"], json!(medien::FASSUNG), "auch in einer Gruppe");
@@ -344,4 +354,101 @@ fn kaputte_medienereignisse_sind_none() {
         assert_eq!(Medienereignis::aus_json(&b), None, "{b}");
     }
     assert_eq!(Medienereignis::aus(&Ereignis::Takt), None);
+}
+
+#[test]
+fn rahmen_felder_wie_im_vertrag_und_fassung_vier() {
+    let v = vertrag();
+    let e = rahmen("sb", "meine-seite", "Seite aus der Box");
+    let erlaubt = namen(&v["elemente"]["rahmen"]);
+    for k in e.as_object().unwrap().keys() {
+        assert!(erlaubt.contains(k), "rahmen.{k} nicht im Vertrag");
+    }
+    assert_eq!(v["nurAbFassung"]["rahmen"], json!(rahmen::FASSUNG), "rahmen gilt ab Fassung 4");
+    assert_eq!(rahmen::ARTEN.to_vec(), vec!["rahmen"]);
+    assert!(medien::handle_gueltig(e["seite"].as_str().unwrap()));
+    let mut a = Ansicht::neu("t");
+    a.inhalt.push(gruppe("g", "G", false, None, &[], vec![e]));
+    assert_eq!(a.wert()["ansicht"], json!(rahmen::FASSUNG), "auch in einer Gruppe");
+    // Ein Kasten der Buehne mit art rahmen ist kein Rahmen: er traegt kein Feld seite.
+    let mut b = Ansicht::neu("t");
+    b.inhalt.push(buehne("bu", "m.mp4", "9:16").kasten(kasten("rahmen", KastenArt::Rahmen, 0.4, 0.5, 0.3, 1.0)).wert());
+    assert_eq!(b.wert()["ansicht"], json!(medien::FASSUNG));
+}
+
+#[test]
+fn bild_felder_wie_im_vertrag_und_fassung_fuenf() {
+    let v = vertrag();
+    let e = bild("kb", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "Kachelbild");
+    let erlaubt = namen(&v["elemente"]["bild"]);
+    for k in e.as_object().unwrap().keys() {
+        assert!(erlaubt.contains(k), "bild.{k} nicht im Vertrag");
+    }
+    assert_eq!(v["nurAbFassung"]["bild"], json!(bild::FASSUNG), "bild gilt ab Fassung 5");
+    assert_eq!(bild::ARTEN.to_vec(), vec!["bild"]);
+    assert!(v["grenzen"]["ansicht"]["bildMax"].as_u64().unwrap() < v["grenzen"]["ansichtMaxBytes"].as_u64().unwrap());
+    let mut a = Ansicht::neu("t");
+    a.inhalt.push(gruppe("g", "G", false, None, &[], vec![e]));
+    assert_eq!(a.wert()["ansicht"], json!(bild::FASSUNG), "auch in einer Gruppe");
+    // Ein Kasten oder Objekt mit vorschau (Fassung 3) ist kein Bild.
+    let mut b = Ansicht::neu("t");
+    b.inhalt.push(bildwahl("bw", &[]));
+    assert_eq!(b.wert()["ansicht"], json!(medien::FASSUNG));
+}
+
+#[test]
+fn bild_quellen_nur_data_bilder() {
+    for ok in ["data:image/jpeg;base64,/9j/4AAQ", "data:image/png;base64,iVBOR==", "data:image/webp;base64,UklGRg="] {
+        assert!(bild::quelle_gueltig(ok), "{ok}");
+    }
+    for schlecht in [
+        "",
+        "http://x/y.jpg",
+        "https://x/y.png",
+        "data:image/svg+xml;base64,PHN2Zz4=",
+        "data:text/html;base64,PGI+",
+        "data:image/jpeg,abc",
+        "data:image/jpeg;base64,",
+        "data:image/jpeg;base64,ab cd",
+        "data:image/jpeg;base64,a=b",
+        "data:image/jpeg;base64,abc===",
+        "javascript:alert(1)",
+    ] {
+        assert!(!bild::quelle_gueltig(schlecht), "{schlecht}");
+    }
+    assert!(bild::quelle_gueltig(&bild::jpeg_quelle("/9j/4AAQ")));
+    // Das Muster im Vertrag nimmt dieselben Quellen.
+    assert!(vertrag()["bildQuelleMuster"].as_str().unwrap().contains("jpeg|png|webp"));
+}
+
+#[test]
+fn bildklick_wie_im_vertrag() {
+    let v = vertrag();
+    let k = bild::bild_klickbar("kb", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "Kachelbild");
+    assert_eq!(k["klickbar"], json!(true));
+    let erlaubt = namen(&v["elemente"]["bild"]);
+    for f in k.as_object().unwrap().keys() {
+        assert!(erlaubt.contains(f), "bild.{f} nicht im Vertrag");
+    }
+    // Ein Bild ohne klickbar traegt das Feld nicht; die Fassung bleibt 5.
+    assert!(bild("kb", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "")["klickbar"].is_null());
+    let mut a = Ansicht::neu("t");
+    a.inhalt.push(k);
+    assert_eq!(a.wert()["ansicht"], json!(bild::FASSUNG));
+
+    let e = json!({"art":"bildklick","id":"kb","x":0.25,"y":0.5});
+    let felder = namen(&v["bildEreignisse"]["bildklick"]);
+    for f in e.as_object().unwrap().keys() {
+        assert!(felder.contains(f), "bildklick.{f} nicht im Vertrag");
+    }
+    let ev = Ereignis::aus_json(e);
+    assert!(matches!(ev, Ereignis::Anderes(_)), "bildklick bleibt Anderes");
+    assert_eq!(bild::Bildklick::aus(&ev), Some(bild::Bildklick { id: "kb", x: 0.25, y: 0.5 }));
+    for schlecht in [
+        json!({"art":"bildklick","id":"kb","x":1.5,"y":0.5}),
+        json!({"art":"bildklick","id":"kb","x":0.5}),
+        json!({"art":"knopf","id":"kb"}),
+    ] {
+        assert_eq!(bild::Bildklick::aus_json(&schlecht), None, "{schlecht}");
+    }
 }

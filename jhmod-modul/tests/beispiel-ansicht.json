@@ -1,5 +1,5 @@
 {
-  "ansicht": 3,
+  "ansicht": 5,
   "dialog": {
     "inhalt": [
       {
@@ -311,6 +311,18 @@
           "text": "Stern"
         }
       ]
+    },
+    {
+      "art": "rahmen",
+      "id": "sb",
+      "seite": "meine-seite",
+      "titel": "Seite aus der Box"
+    },
+    {
+      "alt": "Kachelbild",
+      "art": "bild",
+      "id": "kb",
+      "quelle": "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
     }
   ],
   "leiste": [

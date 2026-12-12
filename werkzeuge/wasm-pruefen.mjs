@@ -1,5 +1,6 @@
 // Prueft ein gebautes Modul gegen den Vertrag (jhmod-modul/vertrag.json):
-// genau die Exporte, nur erlaubte Importe, jhmod_abi() = abi, und die
+// genau die Exporte, nur erlaubte Importe, jhmod_abi() eine der ABIs aus abiAkzeptiert
+// (welche, steht im jhmod.json des Moduls; das prueft die Paketpruefung), und die
 // Ereignisse "start", "takt" und "strom" (unbekannte Quelle) liefern je eine
 // Ansicht der richtigen Fassung. Werkzeugrufe beantwortet ein Ersatz mit einer
 // Abweisung.
@@ -65,11 +66,16 @@ for (const datei of dateien) {
       speicher_lesen: () => -5,
       speicher_schreiben: () => 0,
       http: () => -1,
+      // Ab ABI 5: Zufall ohne Host (-3); wer ihn braucht, muss auch damit starten koennen.
+      zufall: () => -3,
     },
   });
   const x = instanz.exports;
   speicher = x.memory;
-  if (x.jhmod_abi() !== vertrag.abi) melde(`jhmod_abi() = ${x.jhmod_abi()}, erwartet ${vertrag.abi}`);
+  const akzeptiert = vertrag.abiAkzeptiert ?? [vertrag.abi];
+  if (!akzeptiert.includes(x.jhmod_abi())) {
+    melde(`jhmod_abi() = ${x.jhmod_abi()}, erwartet eine von ${akzeptiert.join(', ')}`);
+  }
 
   const probe = [
     { art: 'start' },

@@ -1,31 +1,38 @@
 # JHMOD-SDK
 
 Baukasten für JHMOD-Module: kleine WebAssembly-Programme, die in einem Modul-Host laufen, auf Ereignisse
-antworten, Werkzeuge des Hosts rufen und eine strukturierte Ansicht liefern. Ein Modul hat weder Netz noch
-Dateien; was es darf, legt der Host fest.
+antworten, Werkzeuge des Hosts rufen und eine strukturierte Ansicht liefern. Ein Modul hat kein eigenes
+Netz und keine Dateien; was es darf, legt der Host fest.
 
 | Teil | Ort |
 |---|---|
 | Crate `jhmod-modul` (Rust) | [`jhmod-modul/`](jhmod-modul/) |
 | Vertrag, maschinenlesbar | [`jhmod-modul/vertrag.json`](jhmod-modul/vertrag.json) |
-| ABI 3 und 4: Exporte, Importe, Ereignisse, Grenzen | [`docs/ABI3.md`](docs/ABI3.md) |
-| Ansicht v1: Wortschatz | [`docs/ANSICHT.md`](docs/ANSICHT.md) |
+| ABI 3 bis 5: Exporte, Importe, Ereignisse, Grenzen | [`docs/ABI3.md`](docs/ABI3.md) |
+| Ansicht v1 bis v5: Wortschatz | [`docs/ANSICHT.md`](docs/ANSICHT.md) |
 | Beispielmodul | [`beispiele/zaehler/`](beispiele/zaehler/) |
 | Vorlage für ein neues Modul-Repo | [`vorlage/`](vorlage/) |
+| Bauplan für Coding-Agenten (Claude Code, Codex, Gemini CLI) | [`vorlage/AGENTS.md`](vorlage/AGENTS.md), [`AGENTS.md`](AGENTS.md) |
 | Versionen und Zusage | [`VERSIONIERUNG.md`](VERSIONIERUNG.md), [`CHANGELOG.md`](CHANGELOG.md) |
 
 ## Ein neues Modul
 
 ```
 cargo install cargo-generate
-cargo generate --git https://github.com/Netdoc64/jhmod-sdk vorlage --name mein-modul
+cargo generate --git https://github.com/Netdoc64/jhmod-sdk vorlage --name mein-modul -d beschreibung="Ein Satz, was es zeigt"
 cd mein-modul
 rustup target add wasm32-unknown-unknown
 cargo test
 cargo build --release --target wasm32-unknown-unknown
 ```
 
-Oder von Hand: eine `cdylib`-Crate mit `jhmod-modul = "4"`, ein Typ mit `Modul`, dazu `jhmod_modul!(Typ, Typ::neu())`.
+Oder von Hand: eine `cdylib`-Crate mit der Abhängigkeit
+
+```toml
+jhmod-modul = { git = "https://github.com/Netdoc64/jhmod-sdk", version = "5" }
+```
+
+(noch nicht auf crates.io), ein Typ mit `Modul`, dazu `jhmod_modul!(Typ, Typ::neu())`.
 Das Beispiel in der Crate-Doku und [`beispiele/zaehler`](beispiele/zaehler/src/lib.rs) zeigen alle Teile.
 
 Ausgeliefert wird die `.wasm`-Datei. Die Übersetzung für die Laufzeit des Hosts geschieht bei der Installation.

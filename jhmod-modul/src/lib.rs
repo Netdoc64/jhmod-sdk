@@ -1,6 +1,6 @@
 //! # jhmod-modul
 //!
-//! SDK fuer JHMOD-Module, ABI 4.
+//! SDK fuer JHMOD-Module, ABI 5.
 //!
 //! Ein Modul ist ein Typ mit [`Modul`]. Das Makro [`jhmod_modul!`] erzeugt die
 //! Exporte, die der Modul-Host erwartet. Ein Modul hat keine Dateien und kein eigenes Netz:
@@ -10,7 +10,10 @@
 //! Video bauen mit [`medien`] (Ansicht v3) und lesen deren Ereignisse mit
 //! [`medien::Medienereignis::aus`]. Laufende Werte aus einer freigegebenen
 //! Quelle des Hosts (etwa Hand-Punkte einer Kamera) liest es mit
-//! [`strom::Strom::aus`].
+//! [`strom::Strom::aus`]. Zufall des Betriebssystems gibt [`zufall`] (Faehigkeit
+//! `zufall`, ABI 5). Wann und wie eine KI das Modul nutzt, beschreibt
+//! seine KI-Karte ([`ki`], [`jhmod_ki!`]); sie gibt keine Rechte. Ende-zu-Ende-Nachrichten zu einem anderen Rechner
+//! schickt es mit [`kanal`]; die Schluessel haelt der Host, nie das Modul.
 //!
 //! Der Vertrag steht maschinenlesbar in [`VERTRAG`] (`vertrag.json`) und
 //! beschrieben in `docs/ABI3.md` und `docs/ANSICHT.md` des Repos.
@@ -47,23 +50,28 @@
 #![deny(missing_docs)]
 
 pub mod ansicht;
+pub mod bild;
 pub mod graph;
 pub mod http;
+pub mod kanal;
+pub mod ki;
 pub mod medien;
+pub mod rahmen;
 pub mod speicher;
 pub mod strom;
+pub mod zufall;
 
 pub use serde_json::{json, Map, Value};
 
 /// Modul-ABI dieses SDK. Die Hauptversion der Crate ist dieselbe Zahl.
-pub const ABI: i32 = 4;
+pub const ABI: i32 = 5;
 
 /// Grundfassung der strukturierten Ansicht; mit einem [`graph::Graph`] erzeugt
 /// [`ansicht::Ansicht`] Fassung [`graph::FASSUNG`], mit einem Element aus
-/// [`medien`] Fassung [`medien::FASSUNG`].
+/// [`medien`] Fassung [`medien::FASSUNG`], mit einem [`rahmen`] Fassung [`rahmen::FASSUNG`], mit einem [`bild`] Fassung [`bild::FASSUNG`].
 pub const ANSICHT: u32 = 1;
 
-/// Der Vertrag von ABI 4 und Ansicht v1 bis v3 als JSON: Exporte, Importe,
+/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v5 als JSON: Exporte, Importe,
 /// Ereignisse, Grenzen und Wortschatz der Ansicht. Hosts und Werkzeuge koennen
 /// sich dagegen pruefen.
 pub const VERTRAG: &str = include_str!("../vertrag.json");
@@ -81,10 +89,11 @@ pub mod rufcode {
     pub const ZU_GROSS: i32 = -4;
 }
 
-/// Groesste Antwort, die das SDK annimmt (der Host kappt vorher, siehe
-/// `antwortMaxBytes` im Vertrag).
+/// Groesste Antwort, die das SDK annimmt: der Grenzwert, bis zu dem ein Mensch `antwortMaxBytes`
+/// freigeben kann. Die wirksame Grenze des Moduls kappt der Host vorher; ohne Freigabe
+/// gilt die Vorgabe aus dem Vertrag.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-const ANTWORT_MAX: usize = 1 << 20;
+pub const ANTWORT_OBERGRENZE: usize = 16 << 20;
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "jhmod")]
@@ -183,7 +192,7 @@ pub fn werkzeug(name: &str, args: &Value) -> Antwort {
         if n < 0 {
             return Antwort::aus_rufcode(n);
         }
-        let n = (n as usize).min(ANTWORT_MAX);
+        let n = (n as usize).min(ANTWORT_OBERGRENZE);
         let mut puffer = vec![0u8; n];
         // SAFETY: puffer hat n beschreibbare Bytes.
         let k = unsafe { host_antwort(puffer.as_mut_ptr(), n as i32) };
@@ -276,13 +285,24 @@ pub trait Modul {
     fn ansicht(&self) -> ansicht::Ansicht;
 }
 
-/// Erzeugt die Exporte fuer ABI 4: `jhmod_modul!(MeinModul, MeinModul::neu())`.
+/// Erzeugt die Exporte: `jhmod_modul!(MeinModul, MeinModul::neu())` meldet ABI 5,
+/// `jhmod_modul!(MeinModul, MeinModul::neu(), abi = 4)` meldet ABI 4.
+///
+/// Die gemeldete ABI muss dem Feld `abi` im `jhmod.json` entsprechen, sonst weist die
+/// Paketpruefung das Paket ab (`abi_passt_nicht`). Ein Modul, das nichts aus ABI 5 braucht
+/// (`zufall`, Strom-Quelle `kanal`), meldet besser `abi = 4`: dann laedt es auch auf
+/// Browsern ohne ABI 5.
 ///
 /// Der zweite Ausdruck legt das Modul beim ersten Ereignis an. Ausserhalb von
 /// wasm32 erzeugt das Makro nichts, damit Tests auf dem Rechner laufen.
 #[macro_export]
 macro_rules! jhmod_modul {
     ($typ:ty, $neu:expr) => {
+        $crate::jhmod_modul!($typ, $neu, abi = $crate::ABI);
+    };
+    ($typ:ty, $neu:expr, abi = $abi:expr) => {
+        const _: () =
+            assert!($abi >= 3 && $abi <= $crate::ABI, "jhmod_modul!: abi muss zwischen 3 und der ABI des SDK liegen");
         #[cfg(target_arch = "wasm32")]
         mod __jhmod_exporte {
             use super::*;
@@ -299,7 +319,7 @@ macro_rules! jhmod_modul {
 
             #[no_mangle]
             pub extern "C" fn jhmod_abi() -> i32 {
-                $crate::ABI
+                $abi
             }
 
             #[no_mangle]
@@ -359,7 +379,7 @@ mod tests {
         let v = vertrag();
         assert_eq!(v["abi"], json!(ABI));
         assert_eq!(v["ansichtGrundfassung"], json!(ANSICHT));
-        assert_eq!(v["ansicht"], json!(medien::FASSUNG));
+        assert_eq!(v["ansicht"], json!(bild::FASSUNG));
         assert_eq!(ansicht::Ansicht::neu("t").wert()["ansicht"], json!(ANSICHT));
     }
 

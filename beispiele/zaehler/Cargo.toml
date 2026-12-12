@@ -3,10 +3,10 @@ name = "zaehler"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Beispielmodul fuer ABI 4: Zaehler, Liste mit Suche, Formular, Werkzeugruf mit Abweisung"
+description = "Beispielmodul fuer ABI 5: Zaehler, Liste mit Suche, Formular, Werkzeugruf mit Abweisung"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-jhmod-modul = { path = "../../jhmod-modul", version = "4" }
+jhmod-modul = { path = "../../jhmod-modul", version = "5" }

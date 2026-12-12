@@ -1,5 +1,7 @@
 # Vorlage fuer ein neues JHMOD-Modul:
-#   cargo generate --git https://github.com/Netdoc64/jhmod-sdk vorlage
+#   cargo generate --git https://github.com/Netdoc64/jhmod-sdk vorlage --name mein-modul -d beschreibung="Ein Satz"
+# Alle Dateien ausser target kommen mit, auch der Bauplan fuer Coding-Agenten
+# (AGENTS.md, CLAUDE.md, GEMINI.md); werkzeuge/vorlage-pruefen.mjs prueft das.
 [template]
 cargo_generate_version = ">=0.18.0"
 ignore = ["target"]

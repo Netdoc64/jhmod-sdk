@@ -1,6 +1,6 @@
 # jhmod-modul
 
-SDK für JHMOD-Module, ABI 4. Ein Modul ist ein WebAssembly-Kernmodul (`wasm32-unknown-unknown`, `cdylib`), das
+SDK für JHMOD-Module, ABI 5. Ein Modul ist ein WebAssembly-Kernmodul (`wasm32-unknown-unknown`, `cdylib`), das
 Ereignisse des Hosts verarbeitet, über den Host Werkzeuge ruft und danach eine strukturierte Ansicht liefert.
 
 ```toml
@@ -8,7 +8,8 @@ Ereignisse des Hosts verarbeitet, über den Host Werkzeuge ruft und danach eine 
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-jhmod-modul = "4"
+# Noch nicht auf crates.io; danach genuegt jhmod-modul = "5".
+jhmod-modul = { git = "https://github.com/Netdoc64/jhmod-sdk", version = "5" }
 ```
 
 ```rust
@@ -43,7 +44,7 @@ cargo build --release --target wasm32-unknown-unknown
 
 In Tests (außerhalb von wasm32) beantwortet `ersatz::setzen` die Werkzeugrufe.
 
-**Version:** Die Hauptversion ist die Modul-ABI; `jhmod-modul 4.y.z` baut nur Module für ABI 4. Der Vertrag
+**Version:** Die Hauptversion ist die Modul-ABI; `jhmod-modul 5.y.z` baut nur Module für ABI 5. Der Vertrag
 (Exporte, Ereignisse, Grenzen, Wortschatz der Ansicht) liegt als `vertrag.json` in der Crate und als
 `jhmod_modul::VERTRAG` im Code.
 

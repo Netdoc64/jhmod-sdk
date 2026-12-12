@@ -1,5 +1,5 @@
 //! Bauer fuer die strukturierte Ansicht v1 (`docs/ANSICHT.md`); Fassung 2
-//! steht in [`crate::graph`], Fassung 3 in [`crate::medien`].
+//! steht in [`crate::graph`], Fassung 3 in [`crate::medien`], Fassung 4 in [`crate::rahmen`], Fassung 5 in [`crate::bild`].
 //!
 //! Der Host prueft jede Ansicht gegen denselben Wortschatz (`vertrag.json`)
 //! und setzt nur Text; was hier nicht steht, weist er ab. Freies HTML gibt es
@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 
 /// Die ganze Ansicht eines Moduls. Sie traegt Fassung 1, mit einem
 /// [`crate::graph::Graph`] Fassung 2, mit einem Element aus [`crate::medien`]
-/// Fassung 3: immer die kleinste, die alles Enthaltene kennt.
+/// Fassung 3, mit einem Rahmen Fassung 4: immer die kleinste, die alles Enthaltene kennt.
 #[derive(Debug, Clone, Default)]
 pub struct Ansicht {
     /// Ueberschrift.
@@ -37,7 +37,11 @@ impl Ansicht {
             "inhalt": self.inhalt,
             "dialog": self.dialog.clone().unwrap_or(Value::Null),
         });
-        let f = crate::graph::fassung(&v).max(crate::medien::fassung(&v)).max(crate::ANSICHT);
+        let f = crate::graph::fassung(&v)
+            .max(crate::medien::fassung(&v))
+            .max(crate::rahmen::fassung(&v))
+            .max(crate::bild::fassung(&v))
+            .max(crate::ANSICHT);
         v["ansicht"] = f.into();
         v
     }

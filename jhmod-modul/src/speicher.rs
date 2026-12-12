@@ -27,8 +27,13 @@ pub mod code {
 /// Hoechste Laenge eines Schluessels in Bytes.
 pub const SCHLUESSEL_MAX: usize = 128;
 
-/// Gesamtgroesse des Speichers (Schluessel plus Werte) in Bytes.
+/// Gesamtgroesse des Speichers (Schluessel plus Werte) in Bytes, wie sie ohne Freigabe gilt
+/// (`speicherJeModulBytes` im Vertrag).
 pub const GROESSE_MAX: usize = 4_194_304;
+
+/// Groesster Speicher, den ein Mensch einem Modul freigeben kann (dynamische Grenzen).
+/// Das SDK weist erst darueber ab; die wirksame Grenze des Moduls prueft der Host (`Voll`).
+pub const GROESSE_OBERGRENZE: usize = 268_435_456;
 
 /// Warum ein Zugriff nicht ging.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,7 +110,7 @@ pub fn lesen(schluessel: &str) -> Result<Option<String>, Fehler> {
             };
             match n {
                 code::NICHT_GEFUNDEN => return Ok(None),
-                crate::rufcode::ZU_GROSS if cap < GROESSE_MAX => cap = (cap * 4).min(GROESSE_MAX),
+                crate::rufcode::ZU_GROSS if cap < GROESSE_OBERGRENZE => cap = (cap * 4).min(GROESSE_OBERGRENZE),
                 n if n < 0 => return Err(Fehler::aus_code(n)),
                 n => {
                     puffer.truncate(n as usize);
@@ -123,7 +128,7 @@ pub fn lesen(schluessel: &str) -> Result<Option<String>, Fehler> {
 /// Schreibt `wert` unter `schluessel` und sichert den Speicher.
 pub fn schreiben(schluessel: &str, wert: &str) -> Result<(), Fehler> {
     schluessel_pruefen(schluessel)?;
-    if wert.len() > GROESSE_MAX {
+    if wert.len() > GROESSE_OBERGRENZE {
         return Err(Fehler::ZuGross);
     }
     ablegen(schluessel, Some(wert))
@@ -210,7 +215,8 @@ mod tests {
         ersatz_leeren();
         schreiben("a", &"x".repeat(GROESSE_MAX - 1)).unwrap();
         assert_eq!(schreiben("b", "y"), Err(Fehler::Voll));
-        assert_eq!(schreiben("a", &"x".repeat(GROESSE_MAX + 1)), Err(Fehler::ZuGross));
+        // Ueber der Vorgabe entscheidet der Host (hier der Ersatz mit der Vorgabe): Voll, nicht ZuGross.
+        assert_eq!(schreiben("a", &"x".repeat(GROESSE_MAX + 1)), Err(Fehler::Voll));
         schreiben("a", "kurz").unwrap();
         schreiben("b", "y").unwrap();
         ersatz_leeren();

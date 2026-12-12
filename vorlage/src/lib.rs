@@ -1,12 +1,16 @@
 //! {{beschreibung}}
 //!
-//! Gebaut mit dem JHMOD-SDK (`jhmod-modul`, ABI 4):
+//! Gebaut mit dem JHMOD-SDK (Crate `jhmod-modul`, Fassung 5):
 //!
 //!   cargo test
 //!   cargo build --release --target wasm32-unknown-unknown
 
 use jhmod_modul::ansicht::{hinweis, knopf, text, Ansicht, Ton};
-use jhmod_modul::{jhmod_modul, json, werkzeug, Antwort, Ereignis, Modul};
+use jhmod_modul::{jhmod_ki, jhmod_modul, json, werkzeug, Antwort, Ereignis, Modul};
+
+// KI-Karte: wann und wie eine KI das Modul nutzt (jhmod.json, Feld ki, und ki.md).
+// Die Anleitung reist im .wasm mit; sie gibt keine Rechte.
+jhmod_ki!("../ki.md");
 
 /// Zustand des Moduls. Er bleibt ueber alle Ereignisse einer Sitzung erhalten.
 #[derive(Debug, Default)]
@@ -46,7 +50,7 @@ impl Modul for MeinModul {
     }
 }
 
-jhmod_modul!(MeinModul, MeinModul::default());
+jhmod_modul!(MeinModul, MeinModul::default(), abi = 4);
 
 #[cfg(test)]
 mod tests {
@@ -62,8 +66,16 @@ mod tests {
     }
 
     #[test]
+    fn ki_karte_gueltig() {
+        let befunde = jhmod_modul::ki::pruefen_json(include_str!("../jhmod.json"), Some(include_bytes!("../ki.md")));
+        assert!(befunde.is_empty(), "{befunde:?}");
+    }
+
+    #[test]
     fn abweisung_wird_gezeigt() {
-        ersatz::setzen(|_, _| json!({ "ok": false, "code": "gesperrt", "message": "Gesperrt", "next": "Freigabe anfragen" }));
+        ersatz::setzen(
+            |_, _| json!({ "ok": false, "code": "gesperrt", "message": "Gesperrt", "next": "Freigabe anfragen" }),
+        );
         let mut m = MeinModul::default();
         m.ereignis(Ereignis::Knopf { id: "laden".into() });
         assert!(m.ansicht().json().contains("Gesperrt — Freigabe anfragen"));

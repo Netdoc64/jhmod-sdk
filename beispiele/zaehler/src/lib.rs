@@ -1,4 +1,4 @@
-//! Beispielmodul fuer ABI 4.
+//! Beispielmodul fuer ABI 5.
 //!
 //! Zeigt die Teile, die fast jedes Modul braucht: Zustand ueber viele
 //! Ereignisse, eine Liste mit Suche, ein Formular im Dialog, einen gefaehrlichen
@@ -177,7 +177,7 @@ impl Modul for Zaehler {
     }
 }
 
-jhmod_modul!(Zaehler, Zaehler::neu());
+jhmod_modul!(Zaehler, Zaehler::neu(), abi = 4);
 
 #[cfg(test)]
 mod tests {
@@ -264,5 +264,46 @@ mod tests {
         einmal.sort();
         einmal.dedup();
         assert_eq!(einmal.len(), ids.len(), "{ids:?}");
+    }
+
+    /// Die Handy-Ansicht (jhmod.json, `fernbedienung`): alle Arten der Ansicht sind entweder
+    /// deklariert oder stehen auf der Liste, die das Handy ignoriert (ANSICHT.md, Abschnitt Handy).
+    #[test]
+    fn handy_ansicht_bleibt_in_der_teilmenge() {
+        let manifest = include_str!("../jhmod.json");
+        let von = manifest.find("\"arten\"").expect("fernbedienung.arten fehlt");
+        let liste = &manifest[von..];
+        let liste = &liste[liste.find('[').unwrap() + 1..liste.find(']').unwrap()];
+        let arten: Vec<&str> = liste.split(',').map(|a| a.trim().trim_matches('"')).collect();
+        let ignoriert = ["marke", "hinweis", "suche", "auswahl", "schalter"];
+        let mut z = Zaehler::neu();
+        knopf_ereignis(&mut z, "neu");
+        let mut gesehen = Vec::new();
+        fn sammeln(v: &Value, out: &mut Vec<String>) {
+            match v {
+                Value::Object(o) => {
+                    if let Some(a) = o.get("art").and_then(Value::as_str) {
+                        out.push(a.to_string());
+                    }
+                    o.values().for_each(|w| sammeln(w, out));
+                }
+                Value::Array(a) => a.iter().for_each(|w| sammeln(w, out)),
+                _ => {}
+            }
+        }
+        sammeln(&z.ansicht().wert(), &mut gesehen);
+        for a in &gesehen {
+            assert!(arten.contains(&a.as_str()) || ignoriert.contains(&a.as_str()), "Art {a} nicht fuers Handy");
+        }
+        for a in ["knopf", "kachel", "gruppe", "formular", "text"] {
+            assert!(arten.contains(&a), "{a} fehlt im Manifest");
+        }
+    }
+
+    #[test]
+    fn knopf_ereignis_vom_handy_zaehlt() {
+        let mut z = Zaehler::neu();
+        z.ereignis(Ereignis::Knopf { id: "plus:1".into() });
+        assert!(z.ansicht().json().contains("\"text\":\"1\""));
     }
 }

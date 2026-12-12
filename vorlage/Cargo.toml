@@ -9,8 +9,9 @@ description = "{{beschreibung}}"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Hauptversion = Modul-ABI. "4" heisst: jede 4.y.z, nie 5.
-jhmod-modul = "4"
+# Hauptversion = Modul-ABI des SDK. "5" heisst: jede 5.y.z, nie 6. Die Crate kommt aus dem Repo des SDK, solange sie
+# nicht auf crates.io liegt; Cargo.lock haelt den Stand fest (einchecken).
+jhmod-modul = { git = "https://github.com/Netdoc64/jhmod-sdk", version = "5" }
 
 # Eigenstaendig, auch wenn der Ordner in einem anderen Workspace liegt.
 [workspace]

@@ -1,6 +1,6 @@
-# JHMOD-Module: ABI 3 und 4
+# JHMOD-Module: ABI 3, 4 und 5
 
-Ein ABI-3- oder ABI-4-Modul ist ein WebAssembly-Kernmodul (`wasm32-unknown-unknown`) für eine lange Sitzung im Modul-Host.
+Ein ABI-3-, ABI-4- oder ABI-5-Modul ist ein WebAssembly-Kernmodul (`wasm32-unknown-unknown`) für eine lange Sitzung im Modul-Host.
 Der Host gibt ihm Ereignisse. Das Modul darf dabei Werkzeuge des Hosts rufen und liefert danach seine Ansicht.
 Es hat weder Netz noch Dateien noch Zugriff auf Webseiten; alles, was es von außen braucht, kommt über
 Werkzeugrufe, und nur über die, die der Host ihm freigegeben hat.
@@ -16,7 +16,7 @@ beschreibt ihn. Die Ansicht beschreibt [ANSICHT.md](ANSICHT.md).
 | Richtung | Name | Signatur | Bedeutung |
 |---|---|---|---|
 | Export | `memory` | Speicher | ein Speicher, wächst höchstens bis `speicherMaxBytes` |
-| Export | `jhmod_abi` | `() -> i32` | `3` oder `4`; die SDK-Crate ab Fassung 4 liefert `4` |
+| Export | `jhmod_abi` | `() -> i32` | `3`, `4` oder `5`; die SDK-Crate ab Fassung 5 liefert `5` |
 | Export | `jhmod_puffer` | `(len) -> ptr` | Platz für das nächste Ereignis |
 | Export | `jhmod_ereignis` | `(ptr, len) -> rc` | Ereignis verarbeiten, `0` = ok |
 | Export | `jhmod_ansicht_ptr` / `_len` | `() -> i32` | Ansicht (JSON, UTF-8) nach dem Ereignis |
@@ -25,6 +25,29 @@ beschreibt ihn. Die Ansicht beschreibt [ANSICHT.md](ANSICHT.md).
 | Import (ab ABI 4) | `jhmod.speicher_lesen` | `(k_ptr, k_len, ziel, cap) -> n` | Wert zum Schlüssel nach `ziel` kopieren; `n` ist die Länge, `-5` kein solcher Schlüssel, `-4` `cap` zu klein |
 | Import (ab ABI 4) | `jhmod.speicher_schreiben` | `(k_ptr, k_len, v_ptr, v_len) -> rc` | Wert ablegen und sichern, `0` = ok; `v_len = -1` löscht den Schlüssel; `-6` Speicher voll |
 | Import (ab ABI 4) | `jhmod.http` | `(a_ptr, a_len) -> n` | HTTP-Anfrage (JSON: `url`, `methode`, `kopfzeilen`, `koerper`, `schluessel`) an eine **freigegebene Origin**; Antwort wie bei `jhmod.rufen` mit `jhmod.antwort` abholen |
+| Import (ab ABI 5) | `jhmod.zufall` | `(ptr, len) -> rc` | `len` Bytes Zufall des Betriebssystems nach `ptr`; nur mit der Fähigkeit `zufall` (unten). `0` = ok, `-1` Bereich ausserhalb des Speichers, `-2` zu viele Rufe, `-3` Host ohne Antwort, `-4` `len` über `zufallMaxBytes` |
+
+### Zufall (`jhmod.zufall`, ab ABI 5)
+
+Der Host füllt den Bereich mit Zufall des Betriebssystems (`crypto::RandBytes`) und schreibt die Bytes nie in ein
+Protokoll. Ein Aufruf zählt wie ein Werkzeugruf (`rufeJeEreignis`), `len` darf höchstens `zufallMaxBytes` sein (1024).
+Der Import gibt keinen Zugriff auf Schlüssel oder Profile.
+
+**Fähigkeit.** Der Host bindet `jhmod.zufall` nur, wenn das Manifest `zufall` unter `faehigkeiten` nennt (Seitendatei
+`jhmod\module\<id>.manifest.json` neben der `.cwasm`) *und* der Freigabe-Eintrag es unter `faehigkeiten` trägt (ein Haken
+des Menschen, ab Werk aus; die Installation trägt nie etwas ein). Fehlt eines von beiden, lädt ein Modul, das den
+Import nennt, gar nicht erst: „Import jhmod.zufall: die Faehigkeit zufall ist nicht freigegeben“. Ein Modul für ABI 3
+oder 4 darf `jhmod.zufall` nicht importieren. Der Katalog der Fähigkeiten steht in `modul-faehigkeiten.json`.
+
+**Dynamische Grenzen.** Ein Modul kann im Manifest (`grenzen`) mehr als die Vorgabe anfordern; der Mensch gibt
+es im Freigabe-Eintrag (`grenzen`) frei. Der Host rechnet je Modul: Vorgabe aus `vertrag.json`; mit Freigabe der
+freigegebene Wert, aber nie stärker als angefordert und nie jenseits des Grenzwerts aus `modul-grenzen-anforderung.json`,
+nie schwächer als die Vorgabe; was dort nicht steht (`zufallMaxBytes`, `ereignisMaxBytes` …), bleibt Vorgabe. Das Modul
+sieht die Werte nie als Schalter, nur als Wirkung.
+
+**Strom-Quelle `kanal`.** Module mit der Fähigkeit `kanal` und der Quelle `kanal` in `stroeme` ihrer Freigabe bekommen
+`{"art":"strom","quelle":"kanal","v":1,"daten":{"neu":n}}`, wenn der Kern des Hosts `n` neue Nachrichten im sicheren Kanal
+meldet. Der Hinweis trägt nie Inhalt; den holt das Modul mit `kern_kanal_*`.
 
 ### Netz (`jhmod.http`, ab ABI 4)
 
@@ -134,6 +157,7 @@ durch, das Modul kann sie nicht ändern.
 | `taktSekunden` | Abstand der `takt`-Ereignisse |
 | `jobLangMaxStunden` | laengste Laufzeit einer Sitzung der Klasse `lang`; danach kommt `halt` |
 | `zeitplanMinSekunden` | kuerzester Abstand der `zeitplan`-Ereignisse |
+| `zufallMaxBytes` | größte Menge je `jhmod.zufall` (ab ABI 5) |
 | `ansicht.*` | Tiefe, Elemente, Textlänge, ID-Länge, Listenlänge der Ansicht (ANSICHT.md) |
 
 Nach einer Falle (Budget aufgebraucht, Speicher, Fehler im Modul) nimmt die Sitzung nichts mehr an; der Host

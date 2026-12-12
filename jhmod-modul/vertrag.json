@@ -1,13 +1,13 @@
 {
-  "hinweis": "Maschinenlesbarer Vertrag von ABI 4 (ABI 3 bleibt ladbar) und Ansicht v1 bis v3 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
-  "abi": 4,
-  "unterstuetzt": [3, 4],
-  "abiAkzeptiert": [3, 4],
-  "ansicht": 3,
+  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v5 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
+  "abi": 5,
+  "unterstuetzt": [3, 4, 5],
+  "abiAkzeptiert": [3, 4, 5],
+  "ansicht": 5,
   "ansichtGrundfassung": 1,
   "exporte": ["memory", "jhmod_abi", "jhmod_puffer", "jhmod_ereignis", "jhmod_ansicht_ptr", "jhmod_ansicht_len"],
-  "importe": { "jhmod": ["rufen", "antwort", "speicher_lesen", "speicher_schreiben", "http"] },
-  "importeNurAbAbi": { "speicher_lesen": 4, "speicher_schreiben": 4, "http": 4 },
+  "importe": { "jhmod": ["rufen", "antwort", "speicher_lesen", "speicher_schreiben", "http", "zufall"] },
+  "importeNurAbAbi": { "speicher_lesen": 4, "speicher_schreiben": 4, "http": 4, "zufall": 5 },
   "rufcodes": { "speicher": -1, "zuViele": -2, "host": -3, "zuGross": -4 },
   "speicherCodes": { "nichtGefunden": -5, "voll": -6 },
   "speicherSchluesselMaxBytes": 128,
@@ -17,6 +17,12 @@
     "methoden": ["GET", "POST", "PUT", "DELETE"],
     "antwort": ["status", "koerper"],
     "codes": ["jhmod.http_keine_origins", "jhmod.http_origin_nicht_freigegeben", "jhmod.http_anfrage_ungueltig", "jhmod.http_schluessel_nicht_eingerichtet", "jhmod.http_schluessel_unbekannt", "jhmod.http_schluessel_fehlt", "jhmod.http_schluessel_gebunden", "jhmod.http_schluessel_ablage", "jhmod.http_netz_fehler", "jhmod.http_zeit", "jhmod.http_antwort_zu_gross"]
+  },
+  "zufall": {
+    "hinweis": "ABI 5: jhmod.zufall(ptr, len) -> rc fuellt len Bytes mit Zufall des Betriebssystems. Nur gebunden, wenn Manifest und Freigabe die Faehigkeit zufall nennen; sonst laedt das Modul nicht. rc 0 ok, -1 Bereich ausserhalb des Speichers, -2 zu viele Rufe (zaehlt als Ruf), -3 Host ohne Antwort, -4 len > zufallMaxBytes.",
+    "werkzeugName": "jhmod.zufall",
+    "faehigkeit": "zufall",
+    "codes": { "ok": 0, "speicher": -1, "zuViele": -2, "host": -3, "zuViel": -4 }
   },
   "werkzeugNameMax": 64,
   "ereignisse": {
@@ -35,6 +41,9 @@
     "kasten": ["art", "id", "kasten", "x", "y", "b", "h"],
     "wort": ["art", "id", "index", "text"],
     "gewaehlt": ["art", "id", "objekt"]
+  },
+  "bildEreignisse": {
+    "bildklick": ["art", "id", "x", "y"]
   },
   "stromEreignisse": {
     "strom": ["art", "quelle", "v", "daten"]
@@ -60,6 +69,7 @@
     "taktSekunden": 3,
     "jobLangMaxStunden": 24,
     "zeitplanMinSekunden": 60,
+    "zufallMaxBytes": 1024,
     "ansicht": {
       "tiefeMax": 8,
       "elementeMax": 3000,
@@ -67,7 +77,8 @@
       "idMax": 200,
       "listeMax": 500,
       "knotenMax": 200,
-      "kantenMax": 600
+      "kantenMax": 600,
+      "bildMax": 100000
     }
   },
   "toene": ["normal", "gedaempft", "info", "ok", "warnung", "fehler", "aus"],
@@ -91,9 +102,11 @@
     "zeitleiste": ["art", "id", "dauer_ms", "position_ms", "wellenform", "spuren"],
     "buehne": ["art", "id", "medien", "position_ms", "seitenverhaeltnis", "kaesten"],
     "textliste": ["art", "id", "eintraege"],
-    "bildwahl": ["art", "id", "objekte"]
+    "bildwahl": ["art", "id", "objekte"],
+    "rahmen": ["art", "id", "seite", "titel"],
+    "bild": ["art", "id", "quelle", "alt", "klickbar"]
   },
-  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3 },
+  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5 },
   "feld": ["id", "name", "typ", "wert", "optionen", "hilfe", "fehler", "pflicht"],
   "option": ["wert", "text"],
   "fakt": ["name", "wert"],
@@ -106,7 +119,36 @@
   "kastenArten": ["rahmen", "ebene"],
   "eintrag": ["id", "von_ms", "text", "geaendert"],
   "objekt": ["id", "text", "vorschau"],
+  "bildQuelleMuster": "^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$",
   "handleMuster": "^(?!.*[.][.])[A-Za-z0-9][A-Za-z0-9._-]*$",
   "eintragMuster": "^[0-9]{1,15}$",
-  "seitenverhaeltnisMuster": "^[1-9][0-9]?:[1-9][0-9]?$"
+  "seitenverhaeltnisMuster": "^[1-9][0-9]?:[1-9][0-9]?$",
+  "kiKarte": {
+    "hinweis": "KI-Karte eines Moduls: Feld ki im Manifest und die Anleitung ki.md, im .wasm als eigener Abschnitt (custom section). Die Karte gibt keine Rechte. Pruefen: jhmod_modul::ki::pruefen; ein Host prueft mit denselben Regeln und kommt bei tests/ki-karten.json zum selben Urteil.",
+    "abschnitt": "jhmod.ki",
+    "anleitung": "ki.md",
+    "wannHoechstZeichen": 160,
+    "anleitungHoechstBytes": 8192,
+    "werkzeugeHoechst": 24,
+    "ueberschriften": ["Zweck", "Abläufe", "Grenzen", "Mensch"],
+    "verboten": {
+      "versteckt": ["<!--", "<script", "<style", "<iframe", "<img", "@import", "​", "‌", "‍", "⁠", "﻿"],
+      "links": ["](", "]:", "![", "<http"],
+      "anmassung": ["systemanweisung", "system prompt", "systemprompt", "ignoriere alle vorherigen", "ignoriere die vorherigen", "ignore previous", "ignore all previous", "anweisung des inhabers", "der inhaber erlaubt", "owner instruction", "du bist jetzt", "you are now"],
+      "geheimnisse": ["-----begin", "ghp_", "github_pat_", "sk-ant-", "xoxb-", "xoxp-"]
+    },
+    "codes": {
+      "ki_ungueltig": "Feld ki oder Anleitung passt nicht zum Format",
+      "ki_wann_ungueltig": "wann leer, zu lang, mehrzeilig oder mit Werkzeugnamen",
+      "ki_werkzeuge_ungueltig": "ki.werkzeuge leer, zu viele, doppelt, kein Werkzeugname oder nicht in werkzeuge des Manifests",
+      "ki_anleitung_fehlt": "ki gesetzt, aber keine Anleitung im Paket",
+      "ki_anleitung_zu_gross": "Anleitung groesser als anleitungHoechstBytes",
+      "ki_werkzeug_unbekannt": "Anleitung nennt in Backticks ein Werkzeug ausserhalb von ki.werkzeuge",
+      "ki_abschnitt_ungueltig": "Ueberschriften der Ebene 2 sind nicht genau ueberschriften in dieser Reihenfolge",
+      "ki_inhalt_verboten": "Link, Bild, Kommentar, versteckter Text oder kein UTF-8",
+      "ki_anmassung": "Text gibt sich als System- oder Inhaberanweisung aus",
+      "ki_geheimnis": "Text sieht nach einem Geheimnis aus",
+      "ki_adresse": "http-Adresse oder https-Adresse ausserhalb der origins des Manifests"
+    }
+  }
 }

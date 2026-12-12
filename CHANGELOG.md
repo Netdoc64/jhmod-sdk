@@ -8,6 +8,59 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ### Neu
 
+- `jhmod_modul!(T, neu, abi = 4)`: das Modul meldet die angegebene ABI (3 bis zur ABI des SDK). Ohne Angabe meldet es
+  die ABI des SDK (5). Die gemeldete ABI muss dem `abi` im `jhmod.json` entsprechen; Vorlage und Beispiel melden 4.
+- Bauplan für Coding-Agenten: `vorlage/AGENTS.md` (mit `CLAUDE.md` und `GEMINI.md` als Verweis) führt Claude Code,
+  Codex und Gemini CLI vom Wunsch des Nutzers zum geprüften `.wasm`; `AGENTS.md` im SDK für Arbeit am SDK selbst.
+  `werkzeuge/bauplan-pruefen.mjs` vergleicht die Tabellen des Bauplans mit `vertrag.json` und läuft in
+  `vorlage-pruefen.mjs` mit.
+
+### Geändert
+
+- Antworten werden bis `ANTWORT_OBERGRENZE` (16 MiB) angenommen, Speicherwerte bis `speicher::GROESSE_OBERGRENZE`
+  (256 MiB): das sind die Grenzwerte, bis zu denen ein Mensch Grenzen freigeben kann. Bisher kappte das SDK fest bei
+  1 MiB bzw. 4 MiB, eine freigegebene größere Grenze wirkte nicht. Die wirksame Grenze prüft weiter der Host.
+- `werkzeuge/wasm-pruefen.mjs` nimmt jede ABI aus `abiAkzeptiert` an und gibt einem Modul mit `zufall`-Import einen
+  Ersatz (-3).
+
+### Behoben
+
+- Vorlage: `jhmod-modul` kommt aus dem Repo des SDK (`git` mit `version = "5"`) statt aus crates.io, wo die Crate noch
+  nicht liegt; ein frisch erzeugtes Modul ließ sich sonst nicht bauen. `bauplan-pruefen.mjs` prüft die Quelle.
+- Vorlage: `src/lib.rs` besteht `cargo fmt --check`, das README nennt die ABI des Manifests und das Netz über
+  `http`. `vorlage-pruefen.mjs` führt jetzt auch `fmt` und `clippy` aus wie die CI der Vorlage.
+- Der dokumentierte Befehl `cargo generate` gibt die Beschreibung mit (`-d beschreibung=…`); ohne Terminal brach er ab.
+- Seit 5.0.0 meldete jedes Modul ABI 5, auch mit `abi: 4` im Manifest; die Paketprüfung wies es mit `abi_passt_nicht` ab.
+
+## [5.0.0] – noch nicht veröffentlicht
+
+ABI 5. Der Host nimmt ABI 3, 4 und 5 an; ein Modul für ABI 4 läuft unverändert weiter.
+
+### Neu
+
+- Import `jhmod.zufall(ptr, len) -> rc`: Zufall des Betriebssystems, nur mit der Fähigkeit `zufall` (Manifest und
+  Freigabe-Eintrag). Modul `zufall` mit `fuellen()` und `bytes()`. `vertrag.json`: `abi` 5, `unterstuetzt` und
+  `abiAkzeptiert` `[3, 4, 5]`, `importe.jhmod` um `zufall`, `importeNurAbAbi.zufall` 5, Abschnitt `zufall` mit den Codes,
+  Grenze `grenzen.zufallMaxBytes` 1024 (Nebenversion der Grenzen: neu, keine bestehende geändert).
+- Dynamische Grenzen: ein Modul fordert im Manifest `grenzen` an, der Mensch gibt sie im Freigabe-Eintrag
+  frei; der Host rechnet je Modul. Keine Änderung am Draht, das SDK sieht nur die Wirkung.
+- Datenstrom-Quelle `kanal` (`daten.neu`) für Module mit der Fähigkeit `kanal`.
+- Hauptversion 5 = ABI 5: `jhmod-modul = "5"` in Vorlage, Beispiel und im Modul-Arbeitsbereich.
+
+### Neu (älter, unveröffentlicht)
+
+- Sicherer Kanal: Modul `kanal` mit `ich()`, `einladung()`, `oeffnen()`, `senden()`, `empfangen()`, `liste()`,
+  `pruefen()` und `schliessen()` über die Host-Werkzeuge `kern_kanal_*` (Liste `kanal::WERKZEUGE`). Der Host hält alle
+  Schlüssel; das Modul sieht Klartext, Kanal-Kennungen und Sicherheitsnummern. Läuft unter ABI 4, kein Import neu,
+  keine Grenze und kein Vertragsfeld geändert.
+- Beispiel `zaehler` hat eine Handy-Ansicht: `jhmod.json` mit `fernbedienung` (`text`, `knopf`, `gruppe`, `kachel`,
+  `formular`); das `knopf`-Ereignis vom Handy zählt wie am PC. Keine Änderung an Vertrag oder ABI.
+- KI-Karte: Feld `ki` im Manifest (`wann`, `anleitung`, `werkzeuge`, `fach`) und Anleitung `ki.md`, die mit
+  `jhmod_ki!("../ki.md")` als Abschnitt `jhmod.ki` ins `.wasm` kommt. Modul `ki` mit `pruefen()`, `pruefen_json()`,
+  `ist_werkzeugname()` und `ueberschriften()`. `vertrag.json`: `kiKarte` mit Grenzen (`wannHoechstZeichen` 160,
+  `anleitungHoechstBytes` 8192, `werkzeugeHoechst` 24), Abschnitten, Prüflisten und Codes. Prüffälle in
+  `tests/ki-karten.json`, die ein Host ebenso prüft. Die Vorlage legt `jhmod.json` mit Karte und `ki.md` an.
+  Die Karte gibt keine Rechte; ein Modul ohne Karte bleibt gültig.
 - Datenströme: Ereignis `strom` mit `quelle`, `v` und `daten` für laufende Werte aus einer freigegebenen Quelle des
   Hosts (z. B. Hand-Punkte einer Kamera), auch ohne offene Ansicht, neuester Wert ersetzt einen unverarbeiteten.
   Modul `strom` mit `Strom::aus()` und `Strom::aus_json()`; der Wert bleibt `Ereignis::Anderes`, damit kein `match`
@@ -36,10 +89,21 @@ Ansicht 3 kennt; ein Modul ohne diese Arten schreibt weiter Fassung 1 oder 2 und
   `eintrag`, `objekt`, `medienEreignisse`, `abschnittAktionen` und die Muster `handleMuster`, `eintragMuster`,
   `seitenverhaeltnisMuster`. Keine Grenze geändert.
 - Beispielansicht benutzt alle fünf neuen Arten (Fassung 3). `docs/ANSICHT.md` beschreibt Fassung 3.
+- Ansicht v4 „Rahmen“: Modul `rahmen` mit `rahmen()`, `fassung()`, `ARTEN`; die Art `rahmen` (`id`, `seite` als Handle,
+  `titel`) zeigt eine Seite des Hosts in einer Box mit Brücke. `vertrag.json`: `ansicht` ist 4, `elemente.rahmen`,
+  `nurAbFassung.rahmen` 4. Kein Ereignis zu dieser Art, keine Grenze geändert. Beispielansicht und `docs/ANSICHT.md`
+  nehmen sie auf.
+- Ansicht v5 „Bild“: Modul `bild` mit `bild()`, `quelle_gueltig()`, `jpeg_quelle()`, `fassung()`, `ARTEN`; die Art `bild`
+  (`id`, `quelle` als `data:`-Bild jpeg/png/webp in Base64, `alt`) zeigt ein eingebettetes Bild, etwa ein Kachelbild.
+  `vertrag.json`: `ansicht` ist 5, `elemente.bild`, `nurAbFassung.bild` 5, `bildQuelleMuster`, neue Grenze
+  `grenzen.ansicht.bildMax` (100000; auch in `jhmod-grenzen.json` des Hosts). Kein Ereignis zu dieser Art.
+  Beispielansicht und `docs/ANSICHT.md` nehmen sie auf.
+- Bild anklickbar (Fassung 5, ohne neue Fassung): optionales Feld `klickbar` am Bild, `bild::bild_klickbar()`, Ereignis
+  `bildklick` (`id`, `x`, `y` als Anteile 0..1) in `vertrag.json` unter `bildEreignisse`, `bild::Bildklick` liest es.
 
 ### Geändert
 
-- `Ansicht::wert()` schreibt die kleinste Fassung, die alles Enthaltene kennt: 3 mit einem Medien-Element, 2 mit
+- `Ansicht::wert()` schreibt die kleinste Fassung, die alles Enthaltene kennt: 5 mit einem Bild, 4 mit einem Rahmen, 3 mit einem Medien-Element, 2 mit
   einem Graph, sonst 1.
 - Die Ereignisse der Fassung 3 bleiben `Ereignis::Anderes`, damit `match` über `Ereignis` in bestehenden Modulen
   nicht bricht.

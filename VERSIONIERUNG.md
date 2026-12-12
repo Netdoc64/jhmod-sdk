@@ -2,9 +2,9 @@
 
 ## Zusage
 
-**Die Hauptversion der Crate `jhmod-modul` ist die Modul-ABI.** `jhmod-modul 4.y.z` baut Module für ABI 4, und
-nur für ABI 4. Wer `jhmod-modul = "4"` einträgt, bekommt nie ein Modul, das ein ABI-4-Host ablehnt. Ein ABI-4-Host lädt
-auch Module für ABI 3 (`unterstuetzt` im Vertrag); ein ABI-3-Host lädt kein ABI-4-Modul.
+**Die Hauptversion der Crate `jhmod-modul` ist die Modul-ABI.** `jhmod-modul 5.y.z` baut Module für ABI 5, und
+nur für ABI 5. Wer `jhmod-modul = "5"` einträgt, bekommt nie ein Modul, das ein ABI-5-Host ablehnt. Ein ABI-5-Host lädt
+auch Module für ABI 3 und 4 (`unterstuetzt` im Vertrag); ein ABI-4-Host lädt kein ABI-5-Modul.
 
 | Änderung | Neue Version | Beispiel |
 |---|---|---|

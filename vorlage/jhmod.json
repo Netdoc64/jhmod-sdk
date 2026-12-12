@@ -1,0 +1,17 @@
+{
+  "format": "jhmod-paket",
+  "version": 1,
+  "id": "{{project-name}}",
+  "fassung": "0.1.0",
+  "abi": 4,
+  "titel": "{{project-name}}",
+  "beschreibung": "{{beschreibung}}",
+  "werkzeuge": ["beispiel_stand"],
+  "origins": [],
+  "job": { "klasse": "kurz" },
+  "ki": {
+    "wann": "Klicks zaehlen und den Stand des Beispiels nachsehen.",
+    "anleitung": "ki.md",
+    "werkzeuge": ["beispiel_stand"]
+  }
+}

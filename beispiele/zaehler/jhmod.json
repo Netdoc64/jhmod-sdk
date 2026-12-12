@@ -1,0 +1,13 @@
+{
+  "format": "jhmod-paket",
+  "version": 1,
+  "id": "zaehler",
+  "fassung": "0.1.0",
+  "abi": 4,
+  "titel": "Zaehler",
+  "beschreibung": "Beispielmodul: Zaehler mit Liste, Formular und Handy-Ansicht.",
+  "werkzeuge": ["beispiel_stand"],
+  "origins": [],
+  "job": { "klasse": "kurz" },
+  "fernbedienung": { "arten": ["text", "knopf", "gruppe", "kachel", "formular"] }
+}

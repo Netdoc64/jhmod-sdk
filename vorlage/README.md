@@ -13,10 +13,12 @@ Claude Code, Codex und Gemini CLI finden den Bauplan selbst: `AGENTS.md` (mit de
 ## Bauen
 
 ```
-rustup target add wasm32-unknown-unknown
 cargo test
 cargo build --release --target wasm32-unknown-unknown
 ```
+
+Dafür braucht dein Rust das Ziel `wasm32-unknown-unknown`. Mit `rustup` ergänzt du es einmal je Rechner:
+`rustup target add wasm32-unknown-unknown`. Kam dein Rust ohne `rustup`, muss es das Ziel schon mitbringen.
 
 Ergebnis: `target/wasm32-unknown-unknown/release/{{crate_name}}.wasm`. Diese Datei wird ausgeliefert; die
 Übersetzung für den Host geschieht erst bei der Installation.

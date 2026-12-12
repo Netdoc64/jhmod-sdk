@@ -166,6 +166,11 @@ export function pruefen(wurzel = SDK) {
     soll(gemeldet === abi, `${lib}: jhmod_modul! meldet abi ${gemeldet}, ${manifestPfad} sagt ${abi}`);
   }
 
+  // Die Fassungen der Ansicht stehen ueberall gleich
+  for (const datei of ['README.md', 'docs/ANSICHT.md', 'jhmod-modul/Cargo.toml']) {
+    soll(lies(datei).includes(`v1 bis v${vertrag.ansicht}`), `${datei}: nennt nicht „v1 bis v${vertrag.ansicht}“`);
+  }
+
   // README der Vorlage nennt die ABI des Manifests
   const abiReadme = lies('vorlage/README.md').match(/Modul für ABI (\d+)/)?.[1];
   const abiVorlage = JSON.parse(lies('vorlage/jhmod.json')).abi;
@@ -177,6 +182,11 @@ export function pruefen(wurzel = SDK) {
   const quelle = `jhmod-modul = { git = "${repo}", version = "${vertrag.abi}" }`;
   for (const datei of ['vorlage/Cargo.toml', 'README.md', 'jhmod-modul/README.md']) {
     soll(lies(datei).split(/\r?\n/).includes(quelle), `${datei}: Zeile ${quelle} fehlt`);
+  }
+
+  // Ein Rust ohne rustup ist erlaubt: der Befehl steht nie ohne Bedingung in einem Codeblock.
+  for (const datei of ['README.md', 'AGENTS.md', 'vorlage/README.md', 'vorlage/AGENTS.md']) {
+    soll(!/^\s*rustup /m.test(lies(datei)), `${datei}: rustup ohne Bedingung; ein Rust aus einem eigenen Paket hat es nicht`);
   }
 
   // Der Befehl zum Anlegen fragt sonst nach der Beschreibung und scheitert ohne Terminal (Coding-Agenten)

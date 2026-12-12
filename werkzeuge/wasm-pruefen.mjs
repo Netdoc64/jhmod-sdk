@@ -1,8 +1,8 @@
 // Prueft ein gebautes Modul gegen den Vertrag (jhmod-modul/vertrag.json):
 // genau die Exporte, nur erlaubte Importe, jhmod_abi() eine der ABIs aus abiAkzeptiert
 // (welche, steht im jhmod.json des Moduls; das prueft die Paketpruefung), und die
-// Ereignisse "start", "takt" und "strom" (unbekannte Quelle) liefern je eine
-// Ansicht der richtigen Fassung. Werkzeugrufe beantwortet ein Ersatz mit einer
+// Ereignisse "start", "takt", "strom" (unbekannte Quelle) und "schirm" liefern je
+// eine Ansicht der richtigen Fassung. Werkzeugrufe beantwortet ein Ersatz mit einer
 // Abweisung.
 //
 //   node werkzeuge/wasm-pruefen.mjs <modul.wasm> [...]
@@ -17,12 +17,22 @@ if (!dateien.length) {
   process.exit(2);
 }
 
+// Felder, die eine Art erst ab einer hoeheren Fassung hat (nurAbFassungFelder): an der
+// Werkbank selbst, an ihren Knoten und an ihren Kanten.
+function felderFassung(v) {
+  if (v.art !== 'werkbank') return 0;
+  const ab = vertrag.nurAbFassungFelder;
+  const hoechste = (o, felder) => Math.max(0, ...Object.entries(felder).filter(([f]) => f in o).map(([, n]) => n));
+  return Math.max(hoechste(v, ab.werkbank), ...(v.knoten ?? []).map(k => hoechste(k, ab.werkbankKnoten)),
+    ...(v.kanten ?? []).map(k => hoechste(k, ab.werkbankKante)));
+}
+
 function benoetigteFassung(wert) {
   let soll = vertrag.ansichtGrundfassung;
   const gehe = v => {
     if (Array.isArray(v)) v.forEach(gehe);
     else if (v && typeof v === 'object') {
-      soll = Math.max(soll, vertrag.nurAbFassung[v.art] ?? 0);
+      soll = Math.max(soll, vertrag.nurAbFassung[v.art] ?? 0, felderFassung(v));
       Object.values(v).forEach(gehe);
     }
   };
@@ -81,6 +91,7 @@ for (const datei of dateien) {
     { art: 'start' },
     { art: 'takt' },
     { art: 'strom', quelle: 'pruefung.unbekannt', v: 1, daten: { wert: 1 } },
+    { art: 'schirm', ansicht: vertrag.ansicht },
   ];
   for (const ereignis of probe) {
     const bytes = new TextEncoder().encode(JSON.stringify(ereignis));

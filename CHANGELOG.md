@@ -6,7 +6,40 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+## [5.1.0] – 2026-12-12
+
+Nur Ergänzungen: ein Modul, das mit 5.0.0 gebaut ist, läuft und baut unverändert weiter. ABI 5 bleibt.
+
+**Braucht einen neueren Host:** Ansicht v6 und v7 (ab dem Host, der `schirm` sendet) sowie `bietet` mit eigener Antwort.
+Ein Modul, das beides nicht benutzt, läuft auf denselben Hosts wie mit 5.0.0.
+
 ### Neu
+
+- Antworten auf angebotene Werkzeuge (`bietet`): Modul `angebot` mit `antworten()`, `argumente()` und `rufer()`. Antwortet das
+  Modul, steht in der Ansicht dieses einen Ereignisses zusätzlich `antwort` (`werkzeug`, `wert`), und der Host gibt dem Rufer
+  nur diesen Wert. Das Ereignis `eingabe` nennt mit `rufer` das rufende Modul. Kein Zwang: ohne `antworten()` bleibt alles gleich.
+- Ansicht v6: Art `werkbank` (Modul `werkbank`), ein Graph zum Bearbeiten mit der Maus, mit Knotenliste und Seitenteil.
+  Ereignis `werkbank` mit neun Taten; Ereignis `schirm` nennt nach `start` die höchste Fassung, die der Host zeichnet.
+  `vertrag.json`: `ansicht` 6, `werkbankEreignisse`, `werkbankTaten`, `werkbankKnoten`, `werkbankKante`, `werkbankSorte`,
+  `werkbankSymbole`, `werkbankFarben`. Keine neue Grenze, kein neuer Import.
+- Ansicht v7: die `werkbank` zeigt Nummern an Knoten (`nummer`), Kennungen an Ausgängen und Kanten (`kennungen`, `kennung`),
+  Vorschläge gestrichelt (`entwurf`) und auf Wunsch ein Textfeld über der Knotenliste (`beschreiben`), das die zehnte Tat
+  `beschreiben` mit `text` meldet. `fassung()` nennt 7 nur, wenn eines dieser Felder benutzt wird; alles andere bleibt 6.
+  `vertrag.json`: `ansicht` 7, `nurAbFassungFelder`.
+- Bauplan und `docs/ANSICHT.md` sagen, was ein älterer Host mit einer neueren Fassung macht und wie ein Modul damit umgeht.
+
+### Behoben
+
+- Bauplan und README setzen kein `rustup` mehr voraus: erst prüfen, ob das Ziel `wasm32-unknown-unknown` da ist, dann
+  ergänzen. Ein Rust aus einem eigenen Paket hat kein `rustup`; der erste Schritt scheiterte dort.
+- `werkzeuge/wasm-pruefen.mjs` kennt die Felder, die erst ab Fassung 7 gelten, und schickt auch `schirm`.
+
+## [5.0.0] – 2026-12-12
+
+ABI 5. Der Host nimmt ABI 3, 4 und 5 an; ein Modul für ABI 4 läuft unverändert weiter. Bezug über das Repo des SDK, nicht
+über crates.io.
+
+### Neu (Crate, Vorlage, Bauplan)
 
 - `jhmod_modul!(T, neu, abi = 4)`: das Modul meldet die angegebene ABI (3 bis zur ABI des SDK). Ohne Angabe meldet es
   die ABI des SDK (5). Die gemeldete ABI muss dem `abi` im `jhmod.json` entsprechen; Vorlage und Beispiel melden 4.
@@ -32,11 +65,7 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 - Der dokumentierte Befehl `cargo generate` gibt die Beschreibung mit (`-d beschreibung=…`); ohne Terminal brach er ab.
 - Seit 5.0.0 meldete jedes Modul ABI 5, auch mit `abi: 4` im Manifest; die Paketprüfung wies es mit `abi_passt_nicht` ab.
 
-## [5.0.0] – noch nicht veröffentlicht
-
-ABI 5. Der Host nimmt ABI 3, 4 und 5 an; ein Modul für ABI 4 läuft unverändert weiter.
-
-### Neu
+### Neu (ABI 5)
 
 - Import `jhmod.zufall(ptr, len) -> rc`: Zufall des Betriebssystems, nur mit der Fähigkeit `zufall` (Manifest und
   Freigabe-Eintrag). Modul `zufall` mit `fuellen()` und `bytes()`. `vertrag.json`: `abi` 5, `unterstuetzt` und
@@ -47,7 +76,7 @@ ABI 5. Der Host nimmt ABI 3, 4 und 5 an; ein Modul für ABI 4 läuft unveränder
 - Datenstrom-Quelle `kanal` (`daten.neu`) für Module mit der Fähigkeit `kanal`.
 - Hauptversion 5 = ABI 5: `jhmod-modul = "5"` in Vorlage, Beispiel und im Modul-Arbeitsbereich.
 
-### Neu (älter, unveröffentlicht)
+### Neu (älter)
 
 - Sicherer Kanal: Modul `kanal` mit `ich()`, `einladung()`, `oeffnen()`, `senden()`, `empfangen()`, `liste()`,
   `pruefen()` und `schliessen()` über die Host-Werkzeuge `kern_kanal_*` (Liste `kanal::WERKZEUGE`). Der Host hält alle

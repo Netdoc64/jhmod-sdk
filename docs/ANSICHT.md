@@ -1,4 +1,4 @@
-# Ansicht v1 bis v5
+# Ansicht v1 bis v7
 
 Ein Modul zeigt nichts selbst. Nach jedem Ereignis liefert es seine Ansicht als JSON mit festem Wortschatz; der
 Host prüft sie und baut sie aus Text zusammen. Freies HTML, Skripte und Stile gibt es nicht; Bilder und Videos nur in
@@ -8,6 +8,22 @@ Modul [`jhmod_modul::ansicht`](../jhmod-modul/src/ansicht.rs) erzeugen genau die
 ```json
 {"ansicht":1,"titel":"...","leiste":[Element],"inhalt":[Element],"dialog":null|{"titel","inhalt":[Element],"knoepfe":[Knopf]}}
 ```
+
+## Fassungen und ältere Hosts
+
+Ein Host zeichnet alle Fassungen bis zu seiner höchsten. Nennt eine Ansicht eine höhere, **weist er die ganze Ansicht
+ab** und zeigt statt des Moduls eine Fehlermeldung; er lässt nicht nur das unbekannte Element weg. Nicht jeder Host im
+Umlauf ist neu: verlass dich ohne weitere Auskunft nur auf Fassung 1 bis 3.
+
+| Du benutzt | Fassung | Was ein älterer Host tut | Was du tust |
+|---|---|---|---|
+| nur Grundarten | 1 | zeichnet sie | nichts, das ist der sichere Fall und der Stand der Vorlage |
+| `graph`, Medien | 2, 3 | zeichnet sie | nichts |
+| `rahmen`, `bild` | 4, 5 | kann abweisen | sag dem Menschen, dass das Modul einen neueren Host braucht |
+| `werkbank` | 6, 7 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 6 (bzw. 7) zeigen, vorher Fassung 1 oder 2 |
+
+Das Ereignis `schirm` nennt die höchste Fassung des Hosts. Es kommt nach `start` und nur von Hosts, die mindestens
+Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul muss auch so nutzbar sein.
 
 ## Elemente
 
@@ -27,6 +43,7 @@ Modul [`jhmod_modul::ansicht`](../jhmod-modul/src/ansicht.rs) erzeugen genau die
 | `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl` | siehe Fassung 3 | `medien::*` | **ab Fassung 3** |
 | `rahmen` | `id`, `seite`, optional `titel` | `rahmen::rahmen()` | **ab Fassung 4**, siehe unten; kein Ereignis an das Modul |
 | `bild` | `id`, `quelle`, optional `alt`, optional `klickbar` | `bild::bild()`, `bild::bild_klickbar()` | **ab Fassung 5**, siehe unten; `bildklick` nur mit `klickbar` |
+| `werkbank` | siehe Fassung 6 | `werkbank::Werkbank` | **ab Fassung 6**; meldet `werkbank` |
 
 Feld eines Formulars (`feld()`): `id`, `name`, `typ` (`text`, `zahl`, `auswahl`, `schalter`, `bereich`), `wert`,
 optional `optionen`, `hilfe`, `fehler`, `pflicht`. `wert` ist nur Text, Zahl, Ja/Nein oder leer.
@@ -167,6 +184,55 @@ ist sie unbekannt. Sonst gilt alles wie in Fassung 4.
 
 `Ansicht::wert()` schreibt 5, sobald irgendwo ein Bild steht.
 
+## Fassung 6: Werkbank
+
+Ein Editor, in dem der Mensch einen Graph mit der Maus baut. `"ansicht": 6` erlaubt zusätzlich die Art `werkbank`.
+Bauer: [`jhmod_modul::werkbank`](../jhmod-modul/src/werkbank.rs).
+
+| Teil | Felder | Bedeutung |
+|---|---|---|
+| `werkbank` | `id`, `knoten`, `kanten`, `gewaehlt`, `palette`, `seitentitel`, `seite` | `seite` sind beliebige Elemente; leer = kein Seitenteil |
+| Knoten | `id`, `titel`, `untertitel`, `symbol`, `farbe`, `x`, `y`, `eingaenge`, `ausgaenge`, `ton`, `stand` | `ton` und `stand` zeigen den letzten Lauf |
+| Kante | `von`, `aus`, `nach`, `ein`, `text` | `text` zum Beispiel die Menge |
+| Sorte (`palette`) | `id`, `titel`, `gruppe`, `symbol`, `farbe`, `hilfe` | gleiche Gruppen hintereinander |
+
+`symbol` und `farbe` sind Namen aus `werkbankSymbole` und `werkbankFarben` in `vertrag.json`. Formen und Farbtöne
+gehören dem Host.
+
+**Ereignisse.** Der Host ändert den Graph nie selbst. Er meldet `werkbank` mit `id` und `tat`, das Modul gibt die neue
+Ansicht zurück. Lesen mit `werkbank::tat(&e)`:
+
+| `tat` | Felder | Auslöser |
+|---|---|---|
+| `waehlen` | `knoten` (leer: keiner) | Klick |
+| `verschieben` | `knoten`, `x`, `y` | Ziehen, Pfeiltasten |
+| `neu` | `typ`, `x`, `y`, dazu `von`, `aus` und `nach`, `ein` | Sorte anklicken oder auf die Fläche ziehen; mit `von` hängt der Knoten an diesem Ausgang, mit `nach` kommt er in die Kante |
+| `loeschen`, `kopieren` | `knoten` | Entf, Strg+D. Es gibt keine Nachfrage, darum gehört `zurueck` dazu |
+| `verbinden`, `trennen` | `von`, `aus`, `nach`, `ein` | Ziehen vom Ausgang; × an der Kante |
+| `zurueck`, `vor` | | Strg+Z, Strg+Y |
+
+- Formulare in `seite` haben kein Speichern: jede fertige Eingabe kommt sofort als `formular` mit leerem `knopf`.
+- Der Host merkt sich Lage und Vergrößerung je `id`. Gib jedem Graph seine eigene.
+- Ein Host, der Fassung 6 nicht kennt, weist die ganze Ansicht ab. Zeig darum zuerst Fassung 2 (`graph`) und wechsle,
+  wenn das Ereignis `schirm` (`ansicht`: höchste Fassung des Hosts, kommt nach `start`) mindestens 6 nennt. Das Handy
+  sendet kein `schirm` und zeichnet keine Werkbank.
+
+## Fassung 7: Nummern, Entwürfe, Beschreiben
+
+Nur neue Felder der `werkbank`, keine neue Art. Wer keines benutzt, bleibt bei Fassung 6.
+
+| Teil | Feld | Bedeutung |
+|---|---|---|
+| Knoten | `nummer` | Nummer des Schritts, zum Beispiel `2`, `Z1.1` oder `lose`. Nur Anzeige: angesprochen wird immer die `id` |
+| Knoten | `kennungen` | je Ausgang ein Text (leer: keiner), so viele wie `ausgaenge`. Steht am freien Ausgang |
+| Kante | `kennung` | Text am Anfang der Kante, zum Beispiel `Z1` |
+| Knoten, Kante | `entwurf` | `true`: gilt noch nicht, der Host zeichnet gestrichelt |
+| `werkbank` | `beschreiben` | Beschriftung eines Textfelds über der Knotenliste. Fehlt es, gibt es kein Feld |
+
+Das Textfeld meldet die Tat `beschreiben` mit `text`, `x`, `y` und wie bei `neu` mit `von`, `aus`, `nach`, `ein`. Der Host
+schickt den Text nur an das Modul. Nimm diese Felder erst, wenn `schirm` mindestens 7 nennt
+(`werkbank::FASSUNG_BESCHREIBEN`).
+
 ## Handy (Fernbedienung)
 
 Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...]}`, dass es eine Handy-Ansicht hat. Ohne das Feld
@@ -175,7 +241,7 @@ bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
 - Das Handy zeichnet nativ nur diese Arten: `text`, `knopf`, `gruppe`, `kachel`, `formular`, `graph`, `bild`.
   `arten` nennt die Teilmenge, die das Modul auf dem Handy nutzt; sie ist eine Teilmenge dieses Wortschatzes.
 - Alles andere ignoriert das Handy (kein Platzhalter, kein Absturz): `marke`, `hinweis`, `suche`, `auswahl`,
-  `schalter`, `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`. Kein freies HTML, keine WebView,
+  `schalter`, `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`, `werkbank`. Kein freies HTML, keine WebView,
   keine Skript-Brücke.
 - Ereignisse wie am PC: `knopf` (mit der `id`; bei `graph` `<graph-id>:<knoten-id>`) und `formular` mit allen
   Werten und dem gedrückten Knopf (`formular_knopf`). Das Handy schickt sie als Kanal-Art `modul_knopf`; der Host leitet sie an das Modul und liefert die

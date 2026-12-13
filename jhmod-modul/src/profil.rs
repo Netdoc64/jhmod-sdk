@@ -57,7 +57,9 @@ impl Sitzung {
             }
             let antwort = werkzeug("cdp_senden", &json!({ "runId": self.lauf, "schritte": schritte }));
             match &antwort {
-                Antwort::Abgewiesen { code, .. } if versuch == 0 && SITZUNG_WEG.contains(&code.as_str()) => self.lauf = None,
+                Antwort::Abgewiesen { code, .. } if versuch == 0 && SITZUNG_WEG.contains(&code.as_str()) => {
+                    self.lauf = None
+                }
                 _ => return antwort,
             }
         }
@@ -100,10 +102,13 @@ impl Sitzung {
             andere => return Err(andere),
         };
         let kennung = |e: &Value| e["profil"].as_str().map(str::to_string);
-        let eintrag = liste
-            .iter()
-            .find(|e| kennung(e).is_some() && kennung(e) == self.profil)
-            .or_else(|| if self.profil.is_none() { liste.iter().find(|e| kennung(e).is_some()) } else { None });
+        let eintrag = liste.iter().find(|e| kennung(e).is_some() && kennung(e) == self.profil).or_else(|| {
+            if self.profil.is_none() {
+                liste.iter().find(|e| kennung(e).is_some())
+            } else {
+                None
+            }
+        });
         let Some(eintrag) = eintrag else {
             if self.profil.is_none() {
                 self.anlegen()?;
@@ -111,7 +116,9 @@ impl Sitzung {
             return Err(Antwort::Abgewiesen {
                 code: WARTET.into(),
                 message: "Das Modul hat ein eigenes Browserprofil, darf es aber noch nicht benutzen.".into(),
-                next: Some("Ein Mensch gibt dem Modul dieses Profil am Host frei (Lesen und die Adresse der Seite).".into()),
+                next: Some(
+                    "Ein Mensch gibt dem Modul dieses Profil am Host frei (Lesen und die Adresse der Seite).".into(),
+                ),
             });
         };
         if self.profil.is_none() {
@@ -192,7 +199,8 @@ mod tests {
         ersatz::setzen(move |name, args| {
             let mut h = k.borrow_mut();
             h.rufe.push(name.to_string());
-            let nein = |code: &str| json!({ "ok": false, "code": code, "message": "nein", "next": "frag den Menschen" });
+            let nein =
+                |code: &str| json!({ "ok": false, "code": code, "message": "nein", "next": "frag den Menschen" });
             match name {
                 "profile_list" => {
                     let liste: Vec<Value> = match (&h.profil, h.gegeben) {
@@ -218,7 +226,9 @@ mod tests {
                     json!({ "ok": true, "ergebnis": { "runId": lauf, "startPath": "/" } })
                 }
                 "cdp_senden" => match (&h.lauf, args["runId"].as_str()) {
-                    (Some(l), Some(r)) if l == r => json!({ "ok": true, "ergebnis": { "ok": true, "ergebnisse": [1] } }),
+                    (Some(l), Some(r)) if l == r => {
+                        json!({ "ok": true, "ergebnis": { "ok": true, "ergebnisse": [1] } })
+                    }
                     _ => nein("sitzung_ki_getrennt"),
                 },
                 "profile_close" => {
@@ -325,7 +335,9 @@ mod tests {
     #[test]
     fn eine_abweisung_des_hosts_kommt_mit_ihrem_code_zurueck() {
         let _h = host();
-        ersatz::setzen(|_, _| json!({ "ok": false, "code": "werkzeug_nicht_im_modul", "message": "fehlt", "next": "freigeben" }));
+        ersatz::setzen(
+            |_, _| json!({ "ok": false, "code": "werkzeug_nicht_im_modul", "message": "fehlt", "next": "freigeben" }),
+        );
         let mut s = Sitzung::neu();
         assert_eq!(code(&s.senden("lesen", &[json!({})])), "werkzeug_nicht_im_modul");
     }

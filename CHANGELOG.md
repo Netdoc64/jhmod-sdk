@@ -6,6 +6,10 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Bauplan: Der Test für `schirm` nennt auch Fassung 8 (`figur`). Nur Text.
+
 ## [5.2.0] – 2026-12-13
 
 Nur Ergänzungen: ein Modul, das mit 5.1.0 gebaut ist, läuft und baut unverändert weiter. ABI 5 bleibt.

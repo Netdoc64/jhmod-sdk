@@ -242,7 +242,7 @@ eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
   zeigst du Fassung 1 oder 2 (`graph`), und das Modul muss auch so nutzbar sein.
 - `figur` (Fassung 8) zeigst du erst, wenn `werkbank::schirm(&e)` mindestens `figur::FASSUNG` nennt. Höchstens eine je
   Ansicht. Das Modul muss ohne Figur genauso nutzbar sein.
-- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf 6 oder 7.
+- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf der Fassung, die du zeigst (6, 7 oder 8).
 
 Ein Dialog: `a.dialog = Some(dialog(titel, inhalt, &knoepfe))`. Ein Formularfeld: `feld(id, name, Feldtyp::Text, json!(""))`,
 danach `.pflicht`, `.fehler`, `.hilfe`, `.optionen` setzen.

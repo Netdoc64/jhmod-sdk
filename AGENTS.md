@@ -39,6 +39,10 @@ Zwei Fälle:
 - **Der Bauplan folgt dem Vertrag.** Ändert sich ein Export, Import, Ereignis, Element, eine Wertliste oder Grenze,
   passe die Tabellen in `vorlage/AGENTS.md` an. `werkzeuge/bauplan-pruefen.mjs` vergleicht sie mit `vertrag.json` und
   schlägt sonst fehl.
+- **Erweitern statt doppeln.** Module bauen aufeinander auf; für eine Aufgabe gibt es ein Grundmodul und Aufsätze,
+  keine Doppelgänger. Der Abschnitt „Erweitern statt doppeln“ in `vorlage/AGENTS.md` sagt jedem Coding-Agenten, wie.
+  `bauplan-pruefen.mjs` verlangt den Abschnitt und seine Regeln; wer das SDK ändert, hält Angebote (`bietet`) und
+  Antworten so, dass ein Aufsatz nicht bricht.
 - **Platzhalter der Vorlage.** In `vorlage/` sind doppelte geschweifte Klammern Platzhalter von cargo-generate. Nur
   `project-name`, `crate_name` und `beschreibung` benutzen; alles andere lässt `vorlage-pruefen.mjs` scheitern.
 - **Öffentliches Repo.** Hier stehen keine Namen, Pfade oder Interna eines bestimmten Hosts oder Rechners, keine

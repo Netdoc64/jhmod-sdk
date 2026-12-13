@@ -6,6 +6,34 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Bauplan: Der Test für `schirm` nennt auch Fassung 8 (`figur`). Nur Text.
+
+## [5.2.0] – 2026-12-13
+
+Nur Ergänzungen: ein Modul, das mit 5.1.0 gebaut ist, läuft und baut unverändert weiter. ABI 5 bleibt.
+
+**Braucht einen neueren Host:** Ansicht v8 (Art `figur`). Ein Modul, das sie nicht benutzt, läuft auf denselben Hosts wie
+mit 5.1.0.
+
+### Neu
+
+- Ansicht v8: Art `figur`, eine gezeichnete Figur, die spricht. Modul `figur` mit `figur()`, `.datei()`, `.stimmung()`,
+  `.geste()` und dem Ereignis `figurstand` (`Figurstand::aus`). Das Modul nennt nur Figur, Stimmung und Geste; der Host
+  zeichnet und bewegt sie. **Braucht einen neueren Host:** erst nach `schirm` mit `ansicht` ≥ 8 zeigen. Vertrag:
+  `elemente.figur`, `figurEreignisse`, `figurZustaende`, `figurNameMuster`, `figurNeutral`.
+- Bauplan: Abschnitt „Erweitern statt doppeln“. Vor einem neuen Modul prüft der Agent, ob es die Aufgabe schon gibt, und
+  erweitert oder setzt auf; jedes Modul bietet seine Kernfunktion in `bietet` an, mit stabilen Kennungen und Datendateien.
+  `bauplan-pruefen.mjs` verlangt den Abschnitt. Kein neuer Draht, keine neue Version nötig.
+- Vorlage: `jhmod-ruleset.json` (PR-Pflicht, CI `modul` muss grün sein) und `jhmod-ruleset-pruefnetz.json` (Check `jhmod/pruefnetz` nur von
+  der GitHub-App des Prüfnetzes). Der Bauplan sagt, wie ein Agent das Repo anlegt, Auto-Merge setzt, im PR-Text vermerkt, welche KI
+  geschrieben hat, und wann er den Menschen um die App bittet.
+- Modul `profil`: `profil::Sitzung` hält das eigene Browserprofil eines Moduls und dessen Sitzung (Manifest `cdp`, `profile`).
+  `senden()` legt das Profil bei Bedarf an, öffnet die Sitzung, hängt ihre Kennung an jeden Ruf und öffnet sie einmal neu, wenn
+  der Host sie nicht mehr kennt. Solange kein Mensch dem Modul das Profil gegeben hat, antwortet es mit
+  `profil_wartet_auf_freigabe`. Nur eine Ergänzung; kein neuer Import, keine neue Grenze.
+
 ## [5.1.0] – 2026-12-12
 
 Nur Ergänzungen: ein Modul, das mit 5.0.0 gebaut ist, läuft und baut unverändert weiter. ABI 5 bleibt.

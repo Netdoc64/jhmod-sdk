@@ -1,9 +1,9 @@
 {
-  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v7 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
+  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v8 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank, v8 nur fuer die Art figur). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
   "abi": 5,
   "unterstuetzt": [3, 4, 5],
   "abiAkzeptiert": [3, 4, 5],
-  "ansicht": 7,
+  "ansicht": 8,
   "ansichtGrundfassung": 1,
   "exporte": ["memory", "jhmod_abi", "jhmod_puffer", "jhmod_ereignis", "jhmod_ansicht_ptr", "jhmod_ansicht_len"],
   "importe": { "jhmod": ["rufen", "antwort", "speicher_lesen", "speicher_schreiben", "http", "zufall"] },
@@ -45,6 +45,12 @@
   "bildEreignisse": {
     "bildklick": ["art", "id", "x", "y"]
   },
+  "figurEreignisse": {
+    "figurstand": ["art", "id", "zustand", "grund"]
+  },
+  "figurZustaende": ["laedt", "bereit", "ersatz", "aus", "fehler"],
+  "figurNameMuster": "^[a-z][a-z0-9_]{0,31}$",
+  "figurNeutral": "neutral",
   "werkbankEreignisse": {
     "schirm": ["art", "ansicht"],
     "werkbank": ["art", "id", "tat", "knoten", "typ", "x", "y", "von", "aus", "nach", "ein", "text"]
@@ -110,9 +116,10 @@
     "bildwahl": ["art", "id", "objekte"],
     "rahmen": ["art", "id", "seite", "titel"],
     "bild": ["art", "id", "quelle", "alt", "klickbar"],
-    "werkbank": ["art", "id", "knoten", "kanten", "gewaehlt", "palette", "seitentitel", "seite", "beschreiben"]
+    "werkbank": ["art", "id", "knoten", "kanten", "gewaehlt", "palette", "seitentitel", "seite", "beschreiben"],
+    "figur": ["art", "id", "figur", "stimmung", "geste", "alt"]
   },
-  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5, "werkbank": 6 },
+  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5, "werkbank": 6, "figur": 8 },
   "nurAbFassungFelder": { "werkbank": { "beschreiben": 7 }, "werkbankKnoten": { "nummer": 7, "kennungen": 7, "entwurf": 7 }, "werkbankKante": { "kennung": 7, "entwurf": 7 } },
   "feld": ["id", "name", "typ", "wert", "optionen", "hilfe", "fehler", "pflicht"],
   "option": ["wert", "text"],

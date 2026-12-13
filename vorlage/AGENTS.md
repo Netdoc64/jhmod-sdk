@@ -230,7 +230,7 @@ nur Arten der Fassung 1 vorkommen.
 | `rahmen` | `id`, `seite`, `titel` | 4 | `rahmen::rahmen(..)` |
 | `bild` | `id`, `quelle`, `alt`, `klickbar` | 5 | `bild::bild(..)`, `bild::bild_klickbar(..)` |
 | `werkbank` | `id`, `knoten`, `kanten`, `gewaehlt`, `palette`, `seitentitel`, `seite`, `beschreiben` | 6 | `werkbank::Werkbank { .. }.wert()`, erst nach Ereignis `schirm` mit `ansicht` ≥ 6; `beschreiben`, `nummer`, `kennungen`, `kennung`, `entwurf` erst ab 7 |
-| `figur` | `id`, `figur`, `stimmung`, `geste`, `alt` | 8 | `figur::figur(id, alt).stimmung(..).wert()`, erst nach Ereignis `schirm` mit `ansicht` ≥ 8; der Host zeichnet und bewegt die Figur, das Modul bekommt nur `figurstand` |
+| `figur` | `id`, `figur`, `werte`, `stimmung`, `geste`, `alt` | 8 | `figur::figur(id, alt).stimmung(..).wert()`, erst nach Ereignis `schirm` mit `ansicht` ≥ 8; der Host zeichnet und bewegt die Figur, das Modul bekommt nur `figurstand`. `werte` (angepasste Figur als Daten, `.werte(..)`) erst ab `ansicht` ≥ 9 (`figur::FASSUNG_WERTE`), nie zusammen mit `figur` |
 
 **Ältere Hosts.** Kennt der Host die Fassung einer Ansicht nicht, weist er die **ganze** Ansicht ab; der Mensch sieht
 eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
@@ -241,8 +241,9 @@ eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
   `werkbank::FASSUNG_BESCHREIBEN` nennt. Merk dir den Wert im Zustand. Ältere Hosts senden `schirm` nie: bis dahin
   zeigst du Fassung 1 oder 2 (`graph`), und das Modul muss auch so nutzbar sein.
 - `figur` (Fassung 8) zeigst du erst, wenn `werkbank::schirm(&e)` mindestens `figur::FASSUNG` nennt. Höchstens eine je
-  Ansicht. Das Modul muss ohne Figur genauso nutzbar sein.
-- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf der Fassung, die du zeigst (6, 7 oder 8).
+  Ansicht. Das Modul muss ohne Figur genauso nutzbar sein. Eine angepasste Figur (`.werte()`, Fassung 9) nennst du
+  erst ab `figur::FASSUNG_WERTE`; vorher zeigst du die Figur ohne das Feld.
+- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf der Fassung, die du zeigst (6, 7, 8 oder 9).
 
 Ein Dialog: `a.dialog = Some(dialog(titel, inhalt, &knoepfe))`. Ein Formularfeld: `feld(id, name, Feldtyp::Text, json!(""))`,
 danach `.pflicht`, `.fehler`, `.hilfe`, `.optionen` setzen.

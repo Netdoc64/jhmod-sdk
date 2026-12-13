@@ -10,14 +10,24 @@
 //! sind Namen aus der Liste des Hosts; ein unbekannter Name wird dort `neutral` bzw. faellt weg,
 //! abgewiesen wird nur ein Name, der nicht zu [`NAME_MUSTER`] passt.
 //!
+//! `werte` (ab Fassung 9) ist eine angepasste Figur: Werte auf der mitgelieferten Figur des Hosts.
+//! Es ist ein JSON-Objekt und Daten; der Host prueft es mit seinem eigenen Pruefer und fuehrt nichts
+//! daraus aus. Die Form legt das Figurformat fest (Repo jhmod-figur), nicht dieses SDK.
+//!
 //! Fassung 8 gibt es nur, wo ein Element dieses Moduls steht: [`fassung`] sagt 8, sobald eines
-//! vorkommt, sonst 1. Aeltere Hosts weisen Fassung 8 ab: zeig die Figur erst nach dem Ereignis
+//! vorkommt (9, wenn es `werte` traegt), sonst 1. Aeltere Hosts weisen Fassung 8 ab: zeig die Figur erst nach dem Ereignis
 //! `schirm` mit `ansicht` >= 8.
 
 use serde_json::{json, Value};
 
 /// Fassung der Ansicht, die dieses Modul einfuehrt.
 pub const FASSUNG: u32 = 8;
+
+/// Ab dieser Fassung gibt es das Feld `werte` (angepasste Figur).
+pub const FASSUNG_WERTE: u32 = 9;
+
+/// Groesste angepasste Figur als JSON-Text in Bytes (`figurWerteMaxBytes` im Vertrag).
+pub const WERTE_MAX_BYTES: usize = 8192;
 
 /// Die Arten, die erst ab [`FASSUNG`] gelten.
 pub const ARTEN: [&str; 1] = ["figur"];
@@ -43,6 +53,7 @@ pub struct Figur {
     id: String,
     alt: String,
     figur: Option<String>,
+    werte: Option<Value>,
     stimmung: String,
     geste: Option<String>,
 }
@@ -50,13 +61,27 @@ pub struct Figur {
 /// Element `figur` mit der mitgelieferten Figur des Hosts in neutraler Stimmung; `alt` beschreibt
 /// sie fuer Vorleser und steht, wenn der Host sie nicht zeichnen kann.
 pub fn figur(id: impl Into<String>, alt: impl Into<String>) -> Figur {
-    Figur { id: id.into(), alt: alt.into(), figur: None, stimmung: NEUTRAL.to_string(), geste: None }
+    Figur { id: id.into(), alt: alt.into(), figur: None, werte: None, stimmung: NEUTRAL.to_string(), geste: None }
 }
 
 impl Figur {
-    /// Zeigt statt der mitgelieferten Figur die Figurdatei hinter diesem Handle des Hosts.
+    /// Zeigt statt der mitgelieferten Figur die Figurdatei hinter diesem Handle des Hosts. Eine
+    /// angepasste Figur ([`Figur::werte`]) faellt dabei weg: beides zusammen weist der Host ab.
     pub fn datei(mut self, handle: impl Into<String>) -> Self {
         self.figur = Some(handle.into());
+        self.werte = None;
+        self
+    }
+
+    /// Zeigt die mitgelieferte Figur des Hosts mit diesen Werten (angepasste Figur). **Ab
+    /// [`FASSUNG_WERTE`]:** erst nennen, wenn der Host mit `schirm` mindestens diese Fassung meldet.
+    /// Was kein Objekt ist oder als Text groesser als [`WERTE_MAX_BYTES`], faellt weg; ebenso eine
+    /// zuvor genannte Figurdatei.
+    pub fn werte(mut self, werte: Value) -> Self {
+        if werte.is_object() && werte.to_string().len() <= WERTE_MAX_BYTES {
+            self.werte = Some(werte);
+            self.figur = None;
+        }
         self
     }
 
@@ -78,6 +103,9 @@ impl Figur {
         let mut v = json!({ "art": "figur", "id": self.id, "stimmung": self.stimmung, "alt": self.alt });
         if let Some(f) = self.figur {
             v["figur"] = Value::String(f);
+        }
+        if let Some(w) = self.werte {
+            v["werte"] = w;
         }
         if let Some(g) = self.geste {
             v["geste"] = Value::String(g);
@@ -160,21 +188,22 @@ impl<'a> Figurstand<'a> {
     }
 }
 
-/// Kleinste Fassung, die alles Enthaltene kennt: [`FASSUNG`] mit einer Figur, sonst 1.
+/// Kleinste Fassung, die alles Enthaltene kennt: [`FASSUNG`] mit einer Figur, [`FASSUNG_WERTE`], wenn
+/// sie `werte` traegt, sonst 1.
 pub fn fassung(v: &Value) -> u32 {
-    fn hat(v: &Value) -> bool {
-        match v {
-            Value::Object(o) => {
-                (o.get("art").and_then(Value::as_str).is_some_and(|a| ARTEN.contains(&a)) && o.contains_key("stimmung"))
-                    || o.values().any(hat)
+    match v {
+        Value::Object(o)
+            if o.get("art").and_then(Value::as_str).is_some_and(|a| ARTEN.contains(&a))
+                && o.contains_key("stimmung") =>
+        {
+            if o.contains_key("werte") {
+                FASSUNG_WERTE
+            } else {
+                FASSUNG
             }
-            Value::Array(a) => a.iter().any(hat),
-            _ => false,
         }
-    }
-    if hat(v) {
-        FASSUNG
-    } else {
-        1
+        Value::Object(o) => o.values().map(fassung).max().unwrap_or(1),
+        Value::Array(a) => a.iter().map(fassung).max().unwrap_or(1),
+        _ => 1,
     }
 }

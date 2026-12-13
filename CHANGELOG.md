@@ -6,9 +6,25 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+## [5.3.0] – 2026-12-13
+
+Nur Ergänzungen: ein Modul, das mit 5.2.0 gebaut ist, läuft und baut unverändert weiter. ABI 5 bleibt.
+
+**Braucht einen neueren Host:** Ansicht v9 (Feld `werte` der Figur). Ein Modul, das es nicht benutzt, läuft auf denselben
+Hosts wie mit 5.2.0.
+
+### Neu
+
+- Ansicht v9: Feld `werte` an der Art `figur`, eine angepasste Figur (Werte auf der mitgelieferten Figur des Hosts:
+  Gesichtsform, Haare, Kleidung, Farben, Körperbau). `figur::Figur::werte()`, `figur::FASSUNG_WERTE`,
+  `figur::WERTE_MAX_BYTES`. Die Werte sind Daten; der Host prüft sie mit seinem eigenen Prüfer und meldet `figurstand`
+  mit `fehler`, wenn er sie nicht annimmt. `werte` und `figur` (Figurdatei) schließen sich aus. **Braucht einen neueren
+  Host:** erst nach `schirm` mit `ansicht` ≥ 9 nennen. Vertrag: `elemente.figur`, `nurAbFassungFelder.figur`,
+  `figurWerteMaxBytes`.
+
 ### Geändert
 
-- Bauplan: Der Test für `schirm` nennt auch Fassung 8 (`figur`). Nur Text.
+- Bauplan: Der Test für `schirm` nennt auch Fassung 8 und 9 (`figur`). Nur Text.
 
 ## [5.2.0] – 2026-12-13
 

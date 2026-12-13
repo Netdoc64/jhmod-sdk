@@ -78,7 +78,17 @@ fn beispiel() -> Ansicht {
     a.inhalt.push(werkbank_beispiel().wert());
     a.inhalt.push(
         figur("fig", "Gezeichnete Figur, die spricht")
-            .datei("eigene-figur.vrm")
+            .werte(json!({
+                "format": "jhmod-figur-werte",
+                "fassung": 1,
+                "id": "funke_rot",
+                "titel": "Funke in Rot",
+                "basiert_auf": "funke",
+                "regler": { "gesicht_breite": 0.5 },
+                "haare": "kurz",
+                "farben": { "haare": "#a8482c" },
+                "angaben": { "herkunft": "Im Modul angepasst.", "lizenz": "Nicht festgelegt", "alterseinstufung": "alle" }
+            }))
             .stimmung("freudig")
             .geste("winken")
             .wert(),
@@ -582,12 +592,17 @@ fn figur_felder_wie_im_vertrag_und_fassung_acht() {
     let v = vertrag();
     let erlaubt = namen(&v["elemente"]["figur"]);
     let voll = figur("fig", "Figur").datei("eigene-figur.vrm").stimmung("freudig").geste("winken").wert();
-    for k in voll.as_object().unwrap().keys() {
+    let angepasst = figur("fig", "Figur").werte(json!({ "format": "jhmod-figur-werte", "fassung": 1 })).wert();
+    let mut gesetzt: Vec<&String> =
+        voll.as_object().unwrap().keys().chain(angepasst.as_object().unwrap().keys()).collect();
+    gesetzt.sort();
+    gesetzt.dedup();
+    for k in &gesetzt {
         assert!(erlaubt.contains(k), "figur.{k} nicht im Vertrag");
     }
-    assert_eq!(voll.as_object().unwrap().len(), erlaubt.len(), "der Bauer kann jedes Feld des Vertrags setzen");
+    assert_eq!(gesetzt.len(), erlaubt.len(), "der Bauer kann jedes Feld des Vertrags setzen");
     assert_eq!(v["nurAbFassung"]["figur"], json!(figur::FASSUNG), "figur gilt ab Fassung 8");
-    assert_eq!(v["ansicht"], json!(figur::FASSUNG));
+    assert_eq!(v["ansicht"], json!(figur::FASSUNG_WERTE));
     assert_eq!(figur::ARTEN.to_vec(), vec!["figur"]);
     assert_eq!(v["figurNameMuster"], json!(figur::NAME_MUSTER));
     assert_eq!(v["figurNeutral"], json!(figur::NEUTRAL));
@@ -601,6 +616,33 @@ fn figur_felder_wie_im_vertrag_und_fassung_acht() {
     let mut b = Ansicht::neu("t");
     b.inhalt.push(bild("kb", "data:image/png;base64,iVBORw0KGgo=", "Bild"));
     assert_eq!(b.wert()["ansicht"], json!(bild::FASSUNG));
+}
+
+#[test]
+fn figur_werte_erst_ab_fassung_neun_und_nur_als_kleines_objekt() {
+    let v = vertrag();
+    assert_eq!(v["nurAbFassungFelder"]["figur"]["werte"], json!(figur::FASSUNG_WERTE));
+    assert_eq!(v["figurWerteMaxBytes"], json!(figur::WERTE_MAX_BYTES));
+    let werte = json!({ "format": "jhmod-figur-werte", "fassung": 1, "regler": { "gesicht_breite": 0.5 } });
+    let e = figur("fig", "Figur").werte(werte.clone()).wert();
+    assert_eq!(e["werte"], werte);
+    let mut a = Ansicht::neu("t");
+    a.inhalt.push(gruppe("g", "G", false, None, &[], vec![e]));
+    assert_eq!(a.wert()["ansicht"], json!(figur::FASSUNG_WERTE), "mit werte Fassung 9, auch in einer Gruppe");
+    let mut ohne = Ansicht::neu("t");
+    ohne.inhalt.push(figur("fig", "Figur").wert());
+    assert_eq!(ohne.wert()["ansicht"], json!(figur::FASSUNG), "ohne werte bleibt die Figur Fassung 8");
+    // Kein Objekt oder zu gross: faellt weg, die Figur bleibt die des Hosts.
+    for schlecht in
+        [json!("funke"), json!([1, 2]), json!(7), Value::Null, json!({ "x": "y".repeat(figur::WERTE_MAX_BYTES) })]
+    {
+        assert!(figur("fig", "Figur").werte(schlecht).wert().get("werte").is_none());
+    }
+    // Werte und Figurdatei schliessen sich aus: das zuletzt Genannte gilt.
+    let datei = figur("fig", "Figur").werte(werte.clone()).datei("eigene-figur.vrm").wert();
+    assert!(datei.get("werte").is_none() && datei["figur"] == json!("eigene-figur.vrm"));
+    let angepasst = figur("fig", "Figur").datei("eigene-figur.vrm").werte(werte).wert();
+    assert!(angepasst.get("figur").is_none() && angepasst["werte"].is_object());
 }
 
 #[test]

@@ -1,5 +1,5 @@
 {
-  "ansicht": 8,
+  "ansicht": 9,
   "dialog": {
     "inhalt": [
       {
@@ -403,10 +403,28 @@
     {
       "alt": "Gezeichnete Figur, die spricht",
       "art": "figur",
-      "figur": "eigene-figur.vrm",
       "geste": "winken",
       "id": "fig",
-      "stimmung": "freudig"
+      "stimmung": "freudig",
+      "werte": {
+        "angaben": {
+          "alterseinstufung": "alle",
+          "herkunft": "Im Modul angepasst.",
+          "lizenz": "Nicht festgelegt"
+        },
+        "basiert_auf": "funke",
+        "farben": {
+          "haare": "#a8482c"
+        },
+        "fassung": 1,
+        "format": "jhmod-figur-werte",
+        "haare": "kurz",
+        "id": "funke_rot",
+        "regler": {
+          "gesicht_breite": 0.5
+        },
+        "titel": "Funke in Rot"
+      }
     }
   ],
   "leiste": [

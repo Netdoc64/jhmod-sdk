@@ -77,7 +77,7 @@ pub const ABI: i32 = 5;
 /// [`figur::FASSUNG`].
 pub const ANSICHT: u32 = 1;
 
-/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v8 als JSON: Exporte, Importe,
+/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v9 als JSON: Exporte, Importe,
 /// Ereignisse, Grenzen und Wortschatz der Ansicht. Hosts und Werkzeuge koennen
 /// sich dagegen pruefen.
 pub const VERTRAG: &str = include_str!("../vertrag.json");
@@ -384,7 +384,7 @@ mod tests {
         let v = vertrag();
         assert_eq!(v["abi"], json!(ABI));
         assert_eq!(v["ansichtGrundfassung"], json!(ANSICHT));
-        assert_eq!(v["ansicht"], json!(figur::FASSUNG));
+        assert_eq!(v["ansicht"], json!(figur::FASSUNG_WERTE));
         assert_eq!(ansicht::Ansicht::neu("t").wert()["ansicht"], json!(ANSICHT));
     }
 

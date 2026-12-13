@@ -1,4 +1,4 @@
-# Ansicht v1 bis v8
+# Ansicht v1 bis v9
 
 Ein Modul zeigt nichts selbst. Nach jedem Ereignis liefert es seine Ansicht als JSON mit festem Wortschatz; der
 Host prüft sie und baut sie aus Text zusammen. Freies HTML, Skripte und Stile gibt es nicht; Bilder und Videos nur in
@@ -22,6 +22,7 @@ Umlauf ist neu: verlass dich ohne weitere Auskunft nur auf Fassung 1 bis 3.
 | `rahmen`, `bild` | 4, 5 | kann abweisen | sag dem Menschen, dass das Modul einen neueren Host braucht |
 | `werkbank` | 6, 7 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 6 (bzw. 7) zeigen, vorher Fassung 1 oder 2 |
 | `figur` | 8 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 8 zeigen, vorher ohne Figur |
+| `figur` mit `werte` | 9 | weist ab | erst nach `schirm` mit `ansicht` ≥ 9 nennen, vorher die Figur ohne `werte` |
 
 Das Ereignis `schirm` nennt die höchste Fassung des Hosts. Es kommt nach `start` und nur von Hosts, die mindestens
 Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul muss auch so nutzbar sein.
@@ -45,7 +46,7 @@ Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul m
 | `rahmen` | `id`, `seite`, optional `titel` | `rahmen::rahmen()` | **ab Fassung 4**, siehe unten; kein Ereignis an das Modul |
 | `bild` | `id`, `quelle`, optional `alt`, optional `klickbar` | `bild::bild()`, `bild::bild_klickbar()` | **ab Fassung 5**, siehe unten; `bildklick` nur mit `klickbar` |
 | `werkbank` | siehe Fassung 6 | `werkbank::Werkbank` | **ab Fassung 6**; meldet `werkbank` |
-| `figur` | `id`, `stimmung`, `alt`, optional `figur`, optional `geste` | `figur::figur()` | **ab Fassung 8**, siehe unten; der Host meldet `figurstand` |
+| `figur` | `id`, `stimmung`, `alt`, optional `figur`, optional `werte`, optional `geste` | `figur::figur()` | **ab Fassung 8**, `werte` **ab Fassung 9**, siehe unten; der Host meldet `figurstand` |
 
 Feld eines Formulars (`feld()`): `id`, `name`, `typ` (`text`, `zahl`, `auswahl`, `schalter`, `bereich`), `wert`,
 optional `optionen`, `hilfe`, `fehler`, `pflicht`. `wert` ist nur Text, Zahl, Ja/Nein oder leer.
@@ -272,6 +273,31 @@ Ob die Figur an ist, entscheidet der Mensch am Host. Ein Modul schaltet sie wede
 kein Recht: sprechen lässt die Figur nur der Host selbst oder ein Werkzeug, das ein Mensch freigegeben hat.
 
 `Ansicht::wert()` schreibt 8, sobald irgendwo eine Figur steht.
+
+## Fassung 9: angepasste Figur
+
+`"ansicht": 9` erlaubt an der `figur` das Feld `werte`: eine **angepasste Figur**, also Werte auf der mitgelieferten
+Figur des Hosts (Gesichtsform, Haare, Kleidung, Farben, Körperbau). In Fassung 8 ist das Feld unbekannt, und der Host
+weist die Ansicht ab. Sonst gilt alles wie in Fassung 8.
+
+```json
+{"art":"figur","id":"fig","stimmung":"neutral","alt":"Meine Figur",
+ "werte":{"format":"jhmod-figur-werte","fassung":1,"id":"meine","titel":"Meine Figur","basiert_auf":"funke",
+          "regler":{"gesicht_breite":0.5},"haare":"kurz","farben":{"haare":"#a8482c"},
+          "angaben":{"herkunft":"Im Modul angepasst.","lizenz":"Nicht festgelegt","alterseinstufung":"alle"}}}
+```
+
+- `werte` ist ein JSON-Objekt, als Text höchstens `figurWerteMaxBytes` Bytes. Es ist **Daten**: der
+  Host führt nichts daraus aus und lädt nichts nach.
+- Die Form der Werte legt das Figurformat fest, nicht dieser Vertrag: Format `jhmod-figur-werte`, beschrieben und mit
+  Prüfer im offenen Repo des Moduls `jhmod-figur` (`format/FIGUR.md`). Der Host prüft die Werte
+  mit seinem eigenen Prüfer. Nimmt er sie nicht an, zeichnet er die Figur nicht und meldet `figurstand` mit
+  `fehler` und dem Grund; die übrige Ansicht bleibt.
+- `werte` und `figur` (Handle auf eine Figurdatei) schließen sich aus; stehen beide da, weist der Host die Ansicht ab.
+- Ändern sich die Werte, baut der Host die Figur neu auf. Schick sie darum nicht bei jedem Ereignis anders.
+
+`Ansicht::wert()` schreibt 9, sobald eine Figur `werte` trägt (`figur::FASSUNG_WERTE`). Der Bauer `.werte()` lässt weg,
+was kein Objekt ist oder die Grenze überschreitet.
 
 ## Handy (Fernbedienung)
 

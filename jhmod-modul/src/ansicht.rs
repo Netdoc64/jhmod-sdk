@@ -43,6 +43,7 @@ impl Ansicht {
             .max(crate::rahmen::fassung(&v))
             .max(crate::bild::fassung(&v))
             .max(crate::werkbank::fassung(&v))
+            .max(crate::figur::fassung(&v))
             .max(crate::ANSICHT);
         v["ansicht"] = f.into();
         v

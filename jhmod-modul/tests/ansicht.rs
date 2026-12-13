@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 
 use jhmod_modul::ansicht::*;
 use jhmod_modul::bild::{self, bild};
+use jhmod_modul::figur::{self, figur};
 use jhmod_modul::graph::{self, graph, knoten};
 use jhmod_modul::medien::{self, *};
 use jhmod_modul::rahmen::{self, rahmen};
@@ -75,6 +76,13 @@ fn beispiel() -> Ansicht {
     a.inhalt.push(rahmen("sb", "meine-seite", "Seite aus der Box"));
     a.inhalt.push(bild("kb", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "Kachelbild"));
     a.inhalt.push(werkbank_beispiel().wert());
+    a.inhalt.push(
+        figur("fig", "Gezeichnete Figur, die spricht")
+            .datei("eigene-figur.vrm")
+            .stimmung("freudig")
+            .geste("winken")
+            .wert(),
+    );
     a.dialog = Some(dialog(
         "Bearbeiten",
         vec![formular("f1", &felder, &[knopf("speichern", "Speichern").haupt()])],
@@ -566,5 +574,77 @@ fn bildklick_wie_im_vertrag() {
         json!({"art":"knopf","id":"kb"}),
     ] {
         assert_eq!(bild::Bildklick::aus_json(&schlecht), None, "{schlecht}");
+    }
+}
+
+#[test]
+fn figur_felder_wie_im_vertrag_und_fassung_acht() {
+    let v = vertrag();
+    let erlaubt = namen(&v["elemente"]["figur"]);
+    let voll = figur("fig", "Figur").datei("eigene-figur.vrm").stimmung("freudig").geste("winken").wert();
+    for k in voll.as_object().unwrap().keys() {
+        assert!(erlaubt.contains(k), "figur.{k} nicht im Vertrag");
+    }
+    assert_eq!(voll.as_object().unwrap().len(), erlaubt.len(), "der Bauer kann jedes Feld des Vertrags setzen");
+    assert_eq!(v["nurAbFassung"]["figur"], json!(figur::FASSUNG), "figur gilt ab Fassung 8");
+    assert_eq!(v["ansicht"], json!(figur::FASSUNG));
+    assert_eq!(figur::ARTEN.to_vec(), vec!["figur"]);
+    assert_eq!(v["figurNameMuster"], json!(figur::NAME_MUSTER));
+    assert_eq!(v["figurNeutral"], json!(figur::NEUTRAL));
+    // Ohne Angaben: die Figur des Hosts, neutral, ohne Geste und ohne Datei.
+    let schlicht = figur("fig", "Figur").wert();
+    assert_eq!(schlicht, json!({ "art": "figur", "id": "fig", "stimmung": "neutral", "alt": "Figur" }));
+    let mut a = Ansicht::neu("t");
+    a.inhalt.push(gruppe("g", "G", false, None, &[], vec![schlicht]));
+    assert_eq!(a.wert()["ansicht"], json!(figur::FASSUNG), "auch in einer Gruppe");
+    // Eine Ansicht ohne Figur bleibt, wo sie war.
+    let mut b = Ansicht::neu("t");
+    b.inhalt.push(bild("kb", "data:image/png;base64,iVBORw0KGgo=", "Bild"));
+    assert_eq!(b.wert()["ansicht"], json!(bild::FASSUNG));
+}
+
+#[test]
+fn figur_namen_nur_in_der_form_des_vertrags() {
+    for ok in ["neutral", "freudig", "a", "ueberrascht_2", &"a".repeat(32)] {
+        assert!(figur::name_gueltig(ok), "{ok}");
+    }
+    for schlecht in ["", "Freudig", "2fach", "sehr froh", "froh-lich", "fröhlich", "a\"b", &"a".repeat(33)] {
+        assert!(!figur::name_gueltig(schlecht), "{schlecht}");
+    }
+    // Ungueltiges wird neutral bzw. faellt weg, statt die Ansicht ungueltig zu machen.
+    let e = figur("fig", "Figur").stimmung("SEHR FROH").geste("<script>").wert();
+    assert_eq!(e["stimmung"], json!("neutral"));
+    assert!(e["geste"].is_null());
+}
+
+#[test]
+fn figurstand_wie_im_vertrag() {
+    let v = vertrag();
+    let felder = namen(&v["figurEreignisse"]["figurstand"]);
+    let e = json!({"art":"figurstand","id":"fig","zustand":"ersatz","grund":"kein WebGPU"});
+    for f in e.as_object().unwrap().keys() {
+        assert!(felder.contains(f), "figurstand.{f} nicht im Vertrag");
+    }
+    let ev = Ereignis::aus_json(e);
+    assert!(matches!(ev, Ereignis::Anderes(_)), "figurstand bleibt Anderes");
+    assert_eq!(
+        figur::Figurstand::aus(&ev),
+        Some(figur::Figurstand { id: "fig", zustand: figur::Zustand::Ersatz, grund: "kein WebGPU" })
+    );
+    // Jeder Zustand des Vertrags ist lesbar, und das SDK kennt keinen weiteren.
+    let zustaende = namen(&v["figurZustaende"]);
+    for z in &zustaende {
+        let e = json!({"art":"figurstand","id":"fig","zustand":z});
+        let gelesen = figur::Figurstand::aus_json(&e).unwrap_or_else(|| panic!("{z}"));
+        assert_eq!(gelesen.zustand.name(), z);
+        assert_eq!(gelesen.grund, "");
+    }
+    assert_eq!(zustaende.len(), 5);
+    for schlecht in [
+        json!({"art":"figurstand","id":"fig","zustand":"tanzt"}),
+        json!({"art":"figurstand","zustand":"bereit"}),
+        json!({"art":"bildklick","id":"fig","zustand":"bereit"}),
+    ] {
+        assert_eq!(figur::Figurstand::aus_json(&schlecht), None, "{schlecht}");
     }
 }

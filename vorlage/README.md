@@ -23,6 +23,13 @@ Dafür braucht dein Rust das Ziel `wasm32-unknown-unknown`. Mit `rustup` ergänz
 Ergebnis: `target/wasm32-unknown-unknown/release/{{crate_name}}.wasm`. Diese Datei wird ausgeliefert; die
 Übersetzung für den Host geschieht erst bei der Installation.
 
+## Veröffentlichen
+
+`AGENTS.md` beschreibt im Abschnitt „Auf GitHub und geprüft mergen“, wie deine KI das Repo anlegt, `main` schützt und jede
+Änderung als PR mit Auto-Merge einreicht. Dazu gehören zwei Regeldateien für GitHub: `jhmod-ruleset.json` (ohne grüne CI kein
+Merge) und `jhmod-ruleset-pruefnetz.json` (zusätzlich das Urteil des Prüfnetzes). Die zweite erst anlegen, wenn die GitHub-App
+des Prüfnetzes installiert ist, sonst lässt sich nichts mehr mergen.
+
 ## Grenzen
 
 Ein Modul hat kein eigenes Netz und keine Dateien. Daten holt es über `werkzeug(name, args)` oder `jhmod_modul::http`

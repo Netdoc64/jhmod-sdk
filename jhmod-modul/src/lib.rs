@@ -52,11 +52,13 @@
 pub mod angebot;
 pub mod ansicht;
 pub mod bild;
+pub mod figur;
 pub mod graph;
 pub mod http;
 pub mod kanal;
 pub mod ki;
 pub mod medien;
+pub mod profil;
 pub mod rahmen;
 pub mod speicher;
 pub mod strom;
@@ -71,10 +73,11 @@ pub const ABI: i32 = 5;
 /// Grundfassung der strukturierten Ansicht; mit einem [`graph::Graph`] erzeugt
 /// [`ansicht::Ansicht`] Fassung [`graph::FASSUNG`], mit einem Element aus
 /// [`medien`] Fassung [`medien::FASSUNG`], mit einem [`rahmen`] Fassung [`rahmen::FASSUNG`], mit einem [`bild`] Fassung [`bild::FASSUNG`],
-/// mit einer [`werkbank`] Fassung [`werkbank::FASSUNG`] oder [`werkbank::FASSUNG_BESCHREIBEN`].
+/// mit einer [`werkbank`] Fassung [`werkbank::FASSUNG`] oder [`werkbank::FASSUNG_BESCHREIBEN`], mit einer [`figur`] Fassung
+/// [`figur::FASSUNG`].
 pub const ANSICHT: u32 = 1;
 
-/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v7 als JSON: Exporte, Importe,
+/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v8 als JSON: Exporte, Importe,
 /// Ereignisse, Grenzen und Wortschatz der Ansicht. Hosts und Werkzeuge koennen
 /// sich dagegen pruefen.
 pub const VERTRAG: &str = include_str!("../vertrag.json");
@@ -381,7 +384,7 @@ mod tests {
         let v = vertrag();
         assert_eq!(v["abi"], json!(ABI));
         assert_eq!(v["ansichtGrundfassung"], json!(ANSICHT));
-        assert_eq!(v["ansicht"], json!(werkbank::FASSUNG_BESCHREIBEN));
+        assert_eq!(v["ansicht"], json!(figur::FASSUNG));
         assert_eq!(ansicht::Ansicht::neu("t").wert()["ansicht"], json!(ANSICHT));
     }
 

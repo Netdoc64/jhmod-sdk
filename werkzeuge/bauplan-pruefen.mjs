@@ -121,6 +121,15 @@ export function pruefen(wurzel = SDK) {
   soll(plan.includes(`höchstens ${vertrag.speicherSchluesselMaxBytes} Bytes`),
     `Bauplan nennt die Laenge eines Speicher-Schluessels nicht als ${vertrag.speicherSchluesselMaxBytes} Bytes`);
 
+  // Erweitern statt doppeln: der Abschnitt steht vor dem Bauweg, der Bauweg beginnt mit ihm, und die Regeln nennen `bietet`
+  const erweitern = plan.indexOf('\n## Erweitern statt doppeln');
+  const bauweg = plan.indexOf('\n## Vom Wunsch zum fertigen Modul');
+  soll(erweitern >= 0 && erweitern < bauweg, 'Bauplan: Abschnitt „Erweitern statt doppeln“ fehlt oder steht nicht vor dem Bauweg');
+  soll(/^0\. \*\*Vorhandenes prüfen\*\*/m.test(plan.slice(bauweg)), 'Bauplan: der Bauweg beginnt nicht mit „Vorhandenes prüfen“');
+  const regeln = tab('Regel');
+  soll(regeln.length >= 5, `Bauplan: Tabelle der Bauregeln (Kopf „Regel“) hat ${regeln.length} Zeilen, verlangt sind mindestens 5`);
+  soll(regeln.some(r => woerter(r[0]).includes('bietet')), 'Bauplan: keine Bauregel nennt `bietet`');
+
   // KI-Karte: Grenzen und Ueberschriften des Geruests
   for (const r of tab('KI-Grenze')) {
     const name = woerter(r[0])[0] ?? '';

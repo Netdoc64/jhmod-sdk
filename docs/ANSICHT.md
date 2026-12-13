@@ -1,4 +1,4 @@
-# Ansicht v1 bis v7
+# Ansicht v1 bis v8
 
 Ein Modul zeigt nichts selbst. Nach jedem Ereignis liefert es seine Ansicht als JSON mit festem Wortschatz; der
 Host prüft sie und baut sie aus Text zusammen. Freies HTML, Skripte und Stile gibt es nicht; Bilder und Videos nur in
@@ -21,6 +21,7 @@ Umlauf ist neu: verlass dich ohne weitere Auskunft nur auf Fassung 1 bis 3.
 | `graph`, Medien | 2, 3 | zeichnet sie | nichts |
 | `rahmen`, `bild` | 4, 5 | kann abweisen | sag dem Menschen, dass das Modul einen neueren Host braucht |
 | `werkbank` | 6, 7 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 6 (bzw. 7) zeigen, vorher Fassung 1 oder 2 |
+| `figur` | 8 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 8 zeigen, vorher ohne Figur |
 
 Das Ereignis `schirm` nennt die höchste Fassung des Hosts. Es kommt nach `start` und nur von Hosts, die mindestens
 Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul muss auch so nutzbar sein.
@@ -44,6 +45,7 @@ Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul m
 | `rahmen` | `id`, `seite`, optional `titel` | `rahmen::rahmen()` | **ab Fassung 4**, siehe unten; kein Ereignis an das Modul |
 | `bild` | `id`, `quelle`, optional `alt`, optional `klickbar` | `bild::bild()`, `bild::bild_klickbar()` | **ab Fassung 5**, siehe unten; `bildklick` nur mit `klickbar` |
 | `werkbank` | siehe Fassung 6 | `werkbank::Werkbank` | **ab Fassung 6**; meldet `werkbank` |
+| `figur` | `id`, `stimmung`, `alt`, optional `figur`, optional `geste` | `figur::figur()` | **ab Fassung 8**, siehe unten; der Host meldet `figurstand` |
 
 Feld eines Formulars (`feld()`): `id`, `name`, `typ` (`text`, `zahl`, `auswahl`, `schalter`, `bereich`), `wert`,
 optional `optionen`, `hilfe`, `fehler`, `pflicht`. `wert` ist nur Text, Zahl, Ja/Nein oder leer.
@@ -233,6 +235,44 @@ Das Textfeld meldet die Tat `beschreiben` mit `text`, `x`, `y` und wie bei `neu`
 schickt den Text nur an das Modul. Nimm diese Felder erst, wenn `schirm` mindestens 7 nennt
 (`werkbank::FASSUNG_BESCHREIBEN`).
 
+## Fassung 8: Figur
+
+`"ansicht": 8` erlaubt die Art `figur`: eine gezeichnete Figur, die spricht. In Fassung 1 bis 7 ist sie unbekannt.
+Sonst gilt alles wie in Fassung 7.
+
+```json
+{"art":"figur","id":"fig","stimmung":"freudig","alt":"Gezeichnete Figur, die spricht"}
+```
+
+- **Das Modul sagt, welche Figur wo steht. Der Host zeichnet und bewegt sie.** Mundbild und Mimik laufen im Takt der
+  Stimme direkt vom Host in seinen Zeichner, nie durch das Modul und nie durch die Ansicht. Ton spielt der Host. Ein
+  Modul bekommt weder Ton noch Bild der Figur und kann sie nicht fernsteuern.
+- `figur` ist ein Handle des Hosts auf eine Figurdatei (`handleMuster`, wie `medien` bei `video`), nie ein Pfad und nie
+  eine Adresse. Ohne das Feld zeigt der Host seine mitgelieferte Figur.
+- `stimmung` ist die Stimmung, in der die Figur ruht; `geste` eine Bewegung, die sie einmal ausführt, wenn sich der
+  Wert ändert. Beides sind Namen aus der Liste des Hosts und müssen zu `figurNameMuster` passen
+  (`^[a-z][a-z0-9_]{0,31}$`), sonst weist der Host die Ansicht ab. Einen Namen, den der Host nicht kennt, behandelt er
+  als `neutral` bzw. lässt die Geste weg. Die Bauer `.stimmung()` und `.geste()` setzen Ungültiges selbst auf `neutral`
+  bzw. lassen es weg.
+- `alt` beschreibt die Figur für Vorleser und steht, wenn der Host sie nicht zeichnen kann.
+- Höchstens eine `figur` je Ansicht. Der Host zeichnet eine Figur je Fenster.
+- Der Host meldet `{"art":"figurstand","id":"fig","zustand":"bereit"}` (Vertrag: `figurEreignisse`, `figurZustaende`),
+  bei `ersatz` und `fehler` mit einem kurzen `grund`. Das Modul liest es mit `figur::Figurstand::aus()`; es kommt als
+  `Ereignis::Anderes`.
+
+| `zustand` | Bedeutung |
+|---|---|
+| `laedt` | die Figur wird geladen |
+| `bereit` | die Figur steht und kann sprechen |
+| `ersatz` | der Rechner kann sie nicht zeichnen; der Host zeigt ein Ersatzbild, Stimme und Antwort laufen weiter |
+| `aus` | der Mensch hat die Figur ausgeschaltet; der Host zeichnet nichts und startet nichts |
+| `fehler` | die Figurdatei ist nicht ladbar |
+
+Ob die Figur an ist, entscheidet der Mensch am Host. Ein Modul schaltet sie weder ein noch aus, und das Element gibt
+kein Recht: sprechen lässt die Figur nur der Host selbst oder ein Werkzeug, das ein Mensch freigegeben hat.
+
+`Ansicht::wert()` schreibt 8, sobald irgendwo eine Figur steht.
+
 ## Handy (Fernbedienung)
 
 Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...]}`, dass es eine Handy-Ansicht hat. Ohne das Feld
@@ -241,7 +281,7 @@ bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
 - Das Handy zeichnet nativ nur diese Arten: `text`, `knopf`, `gruppe`, `kachel`, `formular`, `graph`, `bild`.
   `arten` nennt die Teilmenge, die das Modul auf dem Handy nutzt; sie ist eine Teilmenge dieses Wortschatzes.
 - Alles andere ignoriert das Handy (kein Platzhalter, kein Absturz): `marke`, `hinweis`, `suche`, `auswahl`,
-  `schalter`, `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`, `werkbank`. Kein freies HTML, keine WebView,
+  `schalter`, `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`, `werkbank`, `figur`. Kein freies HTML, keine WebView,
   keine Skript-Brücke.
 - Ereignisse wie am PC: `knopf` (mit der `id`; bei `graph` `<graph-id>:<knoten-id>`) und `formular` mit allen
   Werten und dem gedrückten Knopf (`formular_knopf`). Das Handy schickt sie als Kanal-Art `modul_knopf`; der Host leitet sie an das Modul und liefert die

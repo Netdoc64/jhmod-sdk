@@ -69,6 +69,7 @@ pub mod schnittstelle;
 pub mod seite;
 pub mod speicher;
 pub mod strom;
+pub mod takt;
 pub mod uhr;
 pub mod werkbank;
 pub mod zufall;

@@ -90,14 +90,20 @@ export function hostBauen({ manifest, antworten = {}, handy = false, ohneFreigab
       return nein('werkzeug_unbekannt', `Dafür gibt es keine Freigaberegel: ${name}.`,
         `${name} gibt es nur dort, wo Jihad das Modul selbst ausführt (wo laeufer: Handy, bietet). Im Hauptfenster am PC weist Jihad es ab; prüfe das mit --handy.`);
     }
-    if (w?.faehigkeit && !faehigkeiten.has(w.faehigkeit)) {
-      return handy
-        ? nein('faehigkeit_fehlt', `Das Werkzeug „${name}“ braucht die Fähigkeit ${w.faehigkeit}, und die ist für dieses Modul nicht gegeben.`, 'Ein Mensch gibt die Fähigkeit am PC frei (Module, Rechte).')
-        : nein('jhmod.faehigkeit_fehlt', `${name} verlangt die Fähigkeit ${w.faehigkeit}.`, `Die Fähigkeit ${w.faehigkeit} ins Manifest unter faehigkeiten schreiben. Geben tut sie nur ein Mensch bei der Freigabe.`);
+    const ohneFaehigkeit = w?.faehigkeit && !faehigkeiten.has(w.faehigkeit);
+    const fehlt = () => nein('faehigkeit_fehlt', `Das Werkzeug „${name}“ braucht die Fähigkeit ${w.faehigkeit}, und die ist für dieses Modul nicht gegeben.`, 'Ein Mensch gibt die Fähigkeit am PC frei (Module, Rechte).');
+    // Im Hauptfenster haelt der Browser nur Werkzeuge mit der Vorsilbe ihrer Faehigkeit an (jhmod.faehigkeit_fehlt); die uebrigen
+    // (stimme_*) weist erst Jihad hinter dem Connector ab, mit demselben Code wie am Handy.
+    const vorsilbe = w?.faehigkeit ? katalog.faehigkeiten?.modul?.[w.faehigkeit]?.werkzeugVorsilbe : undefined;
+    if (ohneFaehigkeit && handy) return fehlt();
+    if (ohneFaehigkeit && (!w.connector || (vorsilbe && name.startsWith(vorsilbe)))) {
+      return nein('jhmod.faehigkeit_fehlt', `${name} verlangt die Fähigkeit ${w.faehigkeit}.`, `Die Fähigkeit ${w.faehigkeit} ins Manifest unter faehigkeiten schreiben. Geben tut sie nur ein Mensch bei der Freigabe.`);
     }
-    if (w && ohneConnector && w.connector && !w.connector.some(l => l.length === 0)) {
+    // Am Handy beantwortet ein Werkzeug des Laeufers (stimme_*) Jihad selbst, ohne Connector.
+    if (w && !(handy && w.quelle === 'laeufer') && ohneConnector && w.connector && !w.connector.some(l => l.length === 0)) {
       return nein('faehigkeit_gesperrt', `Nicht freigegeben: ${w.connector[0].join(', ')}.`, 'Erneut versuchen hilft nicht. Mit dem arbeiten, was erlaubt ist, oder den Menschen um die Fähigkeit bitten.');
     }
+    if (ohneFaehigkeit) return fehlt();
     const a = ausDatei(name);
     if (a !== undefined) return a;
     if (w?.antwort?.beispiel !== undefined) return { ok: true, ergebnis: w.antwort.beispiel };
@@ -303,8 +309,8 @@ function workerLauf() {
   }
   parentPort.on('message', e => {
     host.neuesEreignis();
-    const zeitMs = Date.now();
-    const r = ereignisSchicken(x, { ...e, [vertrag.ereignisUhr.feld]: zeitMs });
+    const jetzt = new Date();
+    const r = ereignisSchicken(x, { ...e, [vertrag.ereignisUhr.feld]: jetzt.getTime(), [vertrag.ereignisUhr.versatz]: -jetzt.getTimezoneOffset() });
     parentPort.postMessage({ ereignis: e, rc: r.rc, ansicht: r.ansicht, befunde: r.befunde, rufe: host.neuesEreignis() });
   });
 }

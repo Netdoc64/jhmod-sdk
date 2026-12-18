@@ -134,6 +134,12 @@ Ein Host mit Uhr setzt in jedes Ereignis das Feld `zeitMs`: Millisekunden seit 1
 aus. Ein Host ohne Uhr (etwa `shell.mjs`) setzt das Feld nicht, dann ist der Wert `None`. Ein Modul behandelt `None` als
 „Frist nicht abgelaufen“ und tut nichts, was eine abgelaufene Frist voraussetzt; die Uhr schwächt keine Sperre.
 
+Dazu setzt der Host `versatzMin`: Ortszeit des Rechners minus UTC in Minuten für genau diesen Zeitpunkt, Sommerzeit
+eingerechnet, eine ganze Zahl zwischen -960 und 960 (`ereignisUhr.versatz`). `uhr::versatz_min()` gibt ihn aus,
+`uhr::ort()` zerlegt die Ortszeit (Jahr bis Minute, Wochentag, Tagnummer). Ohne Versatz (ältere Hosts) gilt UTC und
+`uhr::versatz_bekannt()` ist `false`. Ein Modul baut keine Zeitzone nach; was ein Ereignis selbst als `zeitMs` oder
+`versatzMin` mitbringt, ersetzt der Host.
+
 ### Seitenereignisse (`seite`)
 
 ```json

@@ -6,6 +6,14 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Ortszeit: Der Host setzt neben `zeitMs` auch `versatzMin` (Ortszeit minus UTC in Minuten, mit Sommerzeit; `vertrag.json` `ereignisUhr.versatz`). `uhr::versatz_min()`, `uhr::versatz_bekannt()`, `uhr::ort_ms()`, `uhr::ort() -> Option<Ortszeit>` und `uhr::zerlegen(ms)`. Ein Host ohne Versatz liefert `None`, dann gilt UTC. Jihad liefert ihn im Modul-Läufer und im Browser ab der nächsten Fassung.
+- `takt`: Arbeit über den Tag verteilen. `Regeln` aus einer Datendatei (`seitenJeTag`, `abstandSekunden`, `zufallSekunden`, `stundeVon`/`stundeBis` in Ortszeit, `pauseNachSeiten`, `pauseMinuten`, `nachHaltFaktor`, `wiederAnlaufMinuten`), `Takt` im Speicher des Moduls mit `bereit`/`bereit_jetzt`, `gezaehlt`, `halten`, `weiter`, `Warten::satz()`, `uhr_kurz()` und `streuung()`. Aus dem Modul ranking herausgelöst.
+- `werkzeuge/schnittstelle-cli.mjs beispiele <ordner> <antworten.json> [--schreiben]`: setzt die Beispiele der Schnittstellen aus echten Antworten eines Tests; geschrieben wird nur, wenn danach alles passt.
+- `profil_mensch_holen` { `profile`, `anlass` } und `profil_mensch_fertig` { `profile` }: ein Modul holt einen Menschen an sein laufendes Profil (CAPTCHA, Anmeldung), mit Fenster und ohne Fenster. Antwort `{ art: "fenster" | "ansicht", satz }`; Jihad zeigt das Profil unter „Modul wartet auf dich“, bis das Modul `profil_mensch_fertig` ruft. Connector-Fähigkeit `profilAnsehen` wie `profil_nach_vorn`, nur im Hauptfenster.
+- `profile_list`: je laufendem Profil `ohneFenster`, dazu `laeuft` und `wartetAufMensch`.
+
 ## [5.4.0] – 2026-12-18
 
 Nach einer Probe mit einem fremden Agenten, der nur dieses SDK kannte:

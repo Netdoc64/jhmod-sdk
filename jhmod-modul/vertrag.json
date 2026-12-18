@@ -26,8 +26,9 @@
     "codes": { "ok": 0, "speicher": -1, "zuViele": -2, "host": -3, "zuViel": -4 }
   },
   "ereignisUhr": {
-    "hinweis": "Ein Host mit Uhr setzt in jedes Ereignis das Feld zeitMs: Millisekunden seit 1970 (UTC), nicht negativ, ganze Zahl. Das SDK liest es mit uhr::jetzt_ms(). Fehlt das Feld oder ist es ungueltig, gibt es keine Uhr (None).",
-    "feld": "zeitMs"
+    "hinweis": "Ein Host mit Uhr setzt in jedes Ereignis das Feld zeitMs: Millisekunden seit 1970 (UTC), nicht negativ, ganze Zahl. Das SDK liest es mit uhr::jetzt_ms(). Fehlt das Feld oder ist es ungueltig, gibt es keine Uhr (None). Dazu setzt er versatzMin: Ortszeit des Rechners minus UTC in Minuten fuer diesen Zeitpunkt (Sommerzeit eingerechnet), ganze Zahl zwischen -960 und 960; das SDK liest ihn mit uhr::versatz_min() und rechnet mit uhr::ort(). Fehlt er, gilt UTC.",
+    "feld": "zeitMs",
+    "versatz": "versatzMin"
   },
   "denker": {
     "hinweis": "Ein Modul laesst den Host mit einem gewaehlten Denker denken (Faehigkeit denken, ab Werk aus). Kein neuer Import: die Rufe laufen ueber jhmod.rufen unter den Namen werkzeugNamen. Die Liste nennt nur kennung, titel und art (cli oder api), nie Schluessel, Adresse oder Modellnamen. Ein Denkschritt antwortet mit text oder werkzeugrufe; Rollen im Gespraech: nutzer, denker, werkzeug. Ein Eintrag der Rolle werkzeug traegt id, name, ergebnis und args (die Argumente des Rufs als Objekt; fehlt das Feld, gilt {}). Das Modul reicht fremde Inhalte nur als nutzer oder werkzeug herein, nie als system.",

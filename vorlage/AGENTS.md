@@ -206,7 +206,9 @@ kennt; schreib deshalb immer einen Zweig `_ => {}`.
 
 Mit einem Denker des Hosts denkt das Modul über `denker` (Fähigkeit `denken`, ab Werk aus): `denker::liste()` nennt nur Kennung, Titel und Art, `denker::denken_mit(&Denkruf::neu(kennung)…, |name, args| …)` denkt bis zur Antwort oder zum Rundendeckel; ein Werkzeugfehler geht als Ergebnis an den Denker zurück. Fremde Inhalte gehen nur als `nutzer` oder `werkzeug` hinein, nie als `system`; in Tests antwortet `ersatz::setzen` unter `jhmod.denker_liste` und `jhmod.denken`.
 
-Die Uhr des Hosts liefert `uhr::jetzt_ms() -> Option<i64>` (Millisekunden seit 1970, aus `zeitMs` im Ereignis). Ohne Uhr ist sie `None`: dann gilt jede Frist als nicht abgelaufen und das Modul tut nichts, was sie voraussetzt.
+Die Uhr des Hosts liefert `uhr::jetzt_ms() -> Option<i64>` (Millisekunden seit 1970, aus `zeitMs` im Ereignis). Ohne Uhr ist sie `None`: dann gilt jede Frist als nicht abgelaufen und das Modul tut nichts, was sie voraussetzt. Ortszeit: `uhr::ort()` (Stunde, Wochentag, Tagnummer vor Ort), aus dem Versatz, den der Host nennt; nie eine Zeitzone im Modul nachbauen.
+
+Soll sich Arbeit über den Tag verteilen (eine fremde Seite in kleinen Schritten lesen), nimm `takt`: `Regeln::aus_text(include_str!("../daten/takt.json"))` mit Tagesbudget, Abstand plus Zufall, aktiven Stunden in Ortszeit und Pausen; `Takt::laden(schluessel)`, `bereit_jetzt(&r)` (sonst `Warten` mit `satz()`), nach dem Schritt `gezaehlt`, bei Problemen `halten(&r, name, grund, jetzt)` und auf Knopfdruck `weiter(&r, jetzt, langsamer)`. Halte, deren Name in `wiederAnlaufMinuten` steht, lösen sich selbst; alle anderen wartet der Takt auf den Menschen. Zahlen nur in der Datendatei.
 
 ## Ansicht
 
@@ -459,6 +461,14 @@ node <sdk>/werkzeuge/schnittstelle-cli.mjs pruefen .
 node <sdk>/werkzeuge/schnittstelle-cli.mjs vergleichen alt.jhmod .
 ```
 
+Beispiele nicht von Hand schreiben: ein Test des Moduls ruft jedes Werkzeug mit Beispieldaten und legt die echten Antworten
+als `{ "<werkzeug>": { "eingabe": {...}, "ausgabe": {...} } }` ab (etwa `target/beispiele.json`). Dann:
+
+```
+node <sdk>/werkzeuge/schnittstelle-cli.mjs beispiele . target/beispiele.json              # zeigt, was sich ändert
+node <sdk>/werkzeuge/schnittstelle-cli.mjs beispiele . target/beispiele.json --schreiben  # setzt nur, wenn alles passt
+```
+
 Ein Ruf läuft getrennt von der Ansicht, beide teilen nur den Speicher des Moduls, und der letzte Schreiber gewinnt. Lies den
 Zustand deshalb bei jedem Ruf neu aus `speicher`, statt ihn aus einem Feld der Struktur zu nehmen.
 
@@ -608,10 +618,12 @@ kein `schirm` und kein Netz, nur Werkzeuge mit `laeufer` unter `wo` (andere: `we
 fragt den Menschen vorher noch einmal. Probiere das mit `--handy`.
 
 **Wo ein Werkzeug geht, steht unter `wo`.** `hauptfenster` heißt: im Hauptfenster am PC; `laeufer` heißt: dort, wo
-Jihad das Modul selbst ausführt (Handy und Rufe auf `bietet`). Ein Werkzeug nur mit `laeufer` (etwa `stimme_*` und
-`abschrift_audio`) weist das Hauptfenster mit `werkzeug_unbekannt` ab; der Prüfstand tut das ohne `--handy` genauso.
-Baut dein Modul darauf, sag in der Ansicht am PC, dass es am Handy geht, und prüfe beide Wege: einmal ohne, einmal mit
-`--handy`.
+Jihad das Modul selbst ausführt (Handy und Rufe auf `bietet`). Ein Werkzeug nur mit `laeufer` (etwa `abschrift_audio`)
+weist das Hauptfenster mit `werkzeug_unbekannt` ab; der Prüfstand tut das ohne `--handy` genauso. Baut dein Modul
+darauf, sag in der Ansicht am PC, dass es am Handy geht. Die Stimmwerkzeuge `stimme_*` gehen an beiden Orten, mit
+denselben Antworten, Grenzen und Abweisungen (`faehigkeit_fehlt` ohne die Fähigkeit `stimme`); im Hauptfenster braucht
+dein Zugang `modul:<id>` zusätzlich die Connector-Fähigkeit `modulStimme`, die ein Mensch gibt (Feld `connector`). Prüfe
+jedes Werkzeug mit beiden `wo` auf beiden Wegen: einmal ohne, einmal mit `--handy`.
 
 **7. Andere Module bauen darauf auf.** Was dein Modul in `bietet` anbietet, rufen andere über `modul_rufen` (Abschnitt
 „Auf einem anderen Modul aufbauen“). Jihad lässt den Ruf nur durch, wenn ein Mensch dein Modul dafür freigeschaltet hat,

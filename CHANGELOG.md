@@ -6,11 +6,24 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+Nebenversion (5.5.0). Das Merkmal `moduldaten` ändert nichts am Draht; ohne es bleibt die Crate wie bisher.
+
 ### Neu
 
 - Ortszeit: Der Host setzt neben `zeitMs` auch `versatzMin` (Ortszeit minus UTC in Minuten, mit Sommerzeit; `vertrag.json` `ereignisUhr.versatz`). `uhr::versatz_min()`, `uhr::versatz_bekannt()`, `uhr::ort_ms()`, `uhr::ort() -> Option<Ortszeit>` und `uhr::zerlegen(ms)`. Ein Host ohne Versatz liefert `None`, dann gilt UTC. Jihad liefert ihn im Modul-Läufer und im Browser ab der nächsten Fassung.
 - `takt`: Arbeit über den Tag verteilen. `Regeln` aus einer Datendatei (`seitenJeTag`, `abstandSekunden`, `zufallSekunden`, `stundeVon`/`stundeBis` in Ortszeit, `pauseNachSeiten`, `pauseMinuten`, `nachHaltFaktor`, `wiederAnlaufMinuten`), `Takt` im Speicher des Moduls mit `bereit`/`bereit_jetzt`, `gezaehlt`, `halten`, `weiter`, `Warten::satz()`, `uhr_kurz()` und `streuung()`. Aus dem Modul ranking herausgelöst.
 - `werkzeuge/schnittstelle-cli.mjs beispiele <ordner> <antworten.json> [--schreiben]`: setzt die Beispiele der Schnittstellen aus echten Antworten eines Tests; geschrieben wird nur, wenn danach alles passt.
+- Merkmal `moduldaten` mit dem Modul `jhmod_modul::moduldaten`: Daten-Dateien, die sich oft ändern (etwa Selektoren
+  für eine fremde Seite), signiert vom Dienst holen. `Moduldaten::neu(modul, name, eingebaut_json, schluessel_json)`,
+  `laden()` (im Ereignis `Start`, aus dem Speicher des Moduls), `abrufen(dienst)` über `http` von
+  `<dienst>/v1/moduldaten/<modul>/<name>`, `annehmen(umschlag)`, `aktuell()` (neueste gültige Fassung, sonst die
+  eingebaute), `folge()`, `meldung()`. Angenommen wird nur, was mit einem Ed25519-Schlüssel aus der Schlüsseldatei
+  über `"jhmod-moduldaten\n" + modul + "\n" + name + "\n" + roh` unterschrieben ist, zu Modul und Namen passt, nicht
+  abgelaufen und neuer ist; jede Abweisung trägt einen Code. `pruefer(fn)` gibt eine eigene Prüfung des Inhalts mit
+  (über die eingebaute Fassung und vor jeder Annahme; ihr Code wird die Meldung), etwa die strenge Form der Selektoren
+  des Moduls whatsapp. Die Origin des Dienstes muss im Manifest unter `origins`
+  stehen. Zieht `ed25519-dalek` und `sha2` (ohne Standardmerkmale) nur mit dem Merkmal nach:
+  `jhmod-modul = { …, features = ["moduldaten"] }`. Geprüft mit `cargo test --all-features`.
 - `profil_mensch_holen` { `profile`, `anlass` } und `profil_mensch_fertig` { `profile` }: ein Modul holt einen Menschen an sein laufendes Profil (CAPTCHA, Anmeldung), mit Fenster und ohne Fenster. Antwort `{ art: "fenster" | "ansicht", satz }`; Jihad zeigt das Profil unter „Modul wartet auf dich“, bis das Modul `profil_mensch_fertig` ruft. Connector-Fähigkeit `profilAnsehen` wie `profil_nach_vorn`, nur im Hauptfenster.
 - `profile_list`: je laufendem Profil `ohneFenster`, dazu `laeuft` und `wartetAufMensch`.
 

@@ -1,0 +1,17 @@
+name: Paket
+
+# Ein Tag v1.2.3 baut die Fassung 1.2.3, packt sie und weist sie beim Dienst des Hosts aus (Variable JHMOD_DIENST).
+# Das Paket liegt danach als Artefakt "modul-paket" am Lauf: genau diese Datei einreichen, eine selbst gebaute hat
+# einen anderen Abdruck.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  paket:
+    permissions:
+      contents: read
+      id-token: write
+    uses: Netdoc64/jhmod-sdk/.github/workflows/modul-paket.yml@WORKFLOW_STAND_EINTRAGEN

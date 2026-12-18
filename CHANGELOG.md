@@ -6,6 +6,49 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+## [5.4.0] – 2026-12-18
+
+Nach einer Probe mit einem fremden Agenten, der nur dieses SDK kannte:
+
+- Prüfstand: Werkzeuge, die es nur im Modul-Läufer gibt (`wo` ohne `hauptfenster`, etwa `stimme_*`), weist er ohne `--handy` mit `werkzeug_unbekannt` ab, wie das Hauptfenster.
+- Prüfstand: `--knoepfe` schickt Formulare mit Beispielwerten ab, statt ihre Knöpfe einzeln zu drücken.
+- Katalog: Grenzen von `stimme_sprechen` und `stimme_datei` und die Bedeutung von `gesendet`.
+- Bauplan: welche ABI bei Werkzeugen ab ABI 5, wo ein Werkzeug geht (`wo`), wie der Ladeordner entsteht, Abweisungen vor der Freigabe je Weg, Kennung höchstens 32 Zeichen zum lokalen Laden.
+
+### Neu (Werkzeuge und Doku, kein Draht)
+
+- `docs/WERKZEUGE.md` und `jhmod-modul/werkzeuge.json`: Katalog der Werkzeuge, die der Host Jihad einem Modul anbietet, mit Argumenten, Wirkung (liest, ändert, unumkehrbar), nötiger Fähigkeit des Manifests und des Connectors, ab Werk an oder aus, ab welcher ABI, ob am Handy, Abweisungscodes mit Ausweg und, wo Jihad sie beschreibt, der Antwort. Jihad erzeugt ihn aus seinen eigenen Quellen.
+- `werkzeuge/pruefstand.mjs`: ein gebautes Modul ohne Host ausprobieren (nur Node ab 20). Schickt Ereignisse, beantwortet Werkzeugrufe wie Jihad (`werkzeug_nicht_im_modul`, `jhmod.faehigkeit_fehlt`, `werkzeug_unbekannt`, sonst Antwortdatei oder Beispiel aus dem Katalog), Speicher im Arbeitsspeicher, Netz nur aus der Antwortdatei, `--handy`, `--ohne-freigabe`, `--ohne-connector`, `--json`.
+- Bauplan (`vorlage/AGENTS.md`): Abschnitt „An Jihad anschließen“ mit allen Schritten von Prüfstand bis Weitergeben und dem, was nur ein Mensch tut.
+
+### Geändert (Werkzeuge)
+
+- `werkzeuge/wasm-pruefen.mjs` prüft jetzt auch den Aufbau jeder Ansicht gegen den Vertrag (Arten und ihre Felder, Töne, Stile, Feldtypen, eindeutige ids, `gefahr` mit `nachfrage`, Grenzen der Ansicht) und, mit Manifest, ob ein Import zur ABI passt. Ein Modul, das hier neu durchfällt, hätte der Host schon vorher abgewiesen. Die Prüfungen sind als Bibliothek nutzbar (`modulPruefen`, `ansichtPruefen`, `ereignisSchicken`).
+
+### Behoben
+
+- `ki::pruefen` lässt in `ki.werkzeuge` jetzt auch Werkzeuge aus `bietet` zu, wie der Host es schon tat. Bisher meldete der Test eines Moduls mit eigenen Werkzeugen fälschlich `ki_werkzeuge_ungueltig`.
+- `Ansicht::wert` und `Ansicht::json` brechen in den Tests eines Moduls ab, wenn eine `id` zweimal vorkommt (auch derselbe Knopf in zwei Formularen). Das Hauptfenster weist so eine Ansicht ganz ab, und bisher fiel das erst dort auf. Im wasm ändert sich nichts.
+
+### Geändert
+
+- `denker`: Gesprächseinträge der Rolle `werkzeug` tragen jetzt `args` (die Argumente des Rufs, Objekt, sonst `{}`); neu `Denkruf::werkzeug_ergebnis_mit_args`, `denken_mit` nutzt es. Nur Ergänzung: ein Host, der das Feld nicht kennt, ignoriert es.
+- KI-Karte: `kiKarte.werkzeugeHoechst` von 24 auf 40 (nur gelockert). Ein Modul mit mehr als 24 Werkzeugen in `ki.werkzeuge` braucht einen Host mit dieser Grenze; ältere Hosts lehnen es mit `ki_werkzeuge_ungueltig` ab.
+
+### Neu
+
+- Handy-Ansicht: das Handy zeichnet auch `marke`, `hinweis`, `suche`, `auswahl` und `schalter` und schickt dafür `eingabe`. Neues wahlfreies Feld `fernbedienung.auffrischen`: die offene Ansicht am Handy lädt sich selbst neu. Nur Ergänzung; ein älterer Host lehnt ein Manifest mit dem neuen Feld oder den neuen Arten ab.
+- `nutzerbild`: ein Modul liest, was der Mensch ihm aus „Über mich“ einzeln freigegeben hat (Fähigkeit `nutzerbild`, ab ABI 5, ab Werk aus). `nutzerbild::lesen` (Kategorie, Art, Text, `oeffentlich`), `nutzerbild::gewichten` (eine grobe Stufe 0 bis 3 für mehrere Merkmale zusammen). Neues Manifest-Feld `nutzerbild` mit `kategorien` und `zweck`; ein älterer Host lehnt es ab.
+- `voraussetzungen` im Manifest: was der PC haben muss (`mindestens`, `empfohlen`), getrennt von `bedarf` (was das Modul verbraucht). Nur Ergänzung; ein älterer Host lehnt ein Manifest mit diesem Feld ab. `werkzeuge/packen.mjs` verlangt ab jetzt `bedarf`; schon gepackte Module laufen weiter.
+- `denker`: ein Modul lässt den Host mit einem gewählten Denker denken (Fähigkeit `denken`, ab Werk aus). `denker::liste` (nur Kennung, Titel, Art), `denker::denken`, `denker::denken_mit` mit Rundendeckel, Werkzeugfehler als Ergebnis; Ersatz für Tests über `ersatz::setzen`. `vertrag.json` unter `denker` (Werkzeugnamen, Rollen, Grenzen). Kein neuer Import, nur Ergänzung; der Host muss die Fähigkeit kennen, sonst weist er die Rufe ab.
+- `seite::Seite::aus`: Ereignisse aus der Seite des eigenen Profils (Art `seite` mit `profil`, `sorte`, `daten`, Fähigkeit `cdp_ereignisse`, ab Werk aus). Kommt als `Ereignis::Anderes`; `vertrag.json` unter `seitenEreignisse` und `seitenGrenzen` (`datenMaxBytes` 16384). Nur Ergänzung.
+- `profil::Sitzung::fuer(konto)`: mehrere Profile eines Moduls getrennt halten (eine Instanz je Konto). Ablage `jhmod.profil.<konto>`, dazu `jhmod.profil-von.<profil>` als Besitzer-Eintrag; ein Profil gehört höchstens einem Konto, `senden` nimmt nie ein Profil, das ein anderes Konto hält. `Sitzung::neu()` bleibt das Vorgabe-Konto (Ablage `jhmod.profil`, unverändert). Nur Ergänzung. Wie viele Profile ein Modul anlegen darf, bleibt `profile.hoechstens` im Manifest.
+- Schnittstellen: Ein Modul beschreibt die Werkzeuge aus `bietet` in `schnittstellen/<name>-<haupt>.json` (Form: `jhmod-modul/schnittstelle.schema.json`, Regeln: `vertrag.json` unter `schnittstellen`), und `jhmod_schnittstelle!` legt die Datei in den Abschnitt `jhmod.schnittstellen`. `werkzeuge/schnittstelle-cli.mjs` prüft, erzeugt `bietet` und vergleicht zwei Fassungen; `werkzeuge/packen.mjs` packt nichts, dessen Beschreibung nicht zum Manifest passt. Nur Ergänzung: ohne Beschreibung läuft alles wie bisher, ein älterer Host übergeht den Abschnitt.
+- Abhängigkeiten: `braucht_module` im Manifest nennt die Schnittstellen anderer Module, auf denen ein Modul aufbaut (Name, kleinster Stand, Pflicht oder wahlweise, jedes gerufene Werkzeug). Der Host installiert Pflichten mit, weist nicht genannte Rufe ab, und `modul_aktionen` meldet je Abhängigkeit einen Zustand. Nur Ergänzung; ein älterer Host lehnt ein Manifest mit diesem Feld ab.
+- Uhr des Hosts: Der Host setzt `zeitMs` (Millisekunden seit 1970) in jedes Ereignis, `uhr::jetzt_ms() -> Option<i64>` liest es (`vertrag.json` unter `ereignisUhr`). Nur Ergänzung; ein Host ohne Uhr liefert `None`, ältere Module sind nicht betroffen.
+- `werkzeuge/packen.mjs`: packt `jhmod.json` und `.wasm` als `.jhmod`, gleiche Eingaben ergeben dieselbe Datei.
+- `paket-workflow/`: gemeinsamer Workflow, der eine Fassung baut und sie mit einem OIDC-Token von GitHub ausweist, dazu der Aufruf für
+  die Vorlage. Noch nicht scharf. Der Bauplan sagt, wie ein Agent eine Fassung ausgibt, sobald es den Workflow im Repo gibt.
 ## [5.3.0] – 2026-12-13
 
 Nur Ergänzungen: ein Modul, das mit 5.2.0 gebaut ist, läuft und baut unverändert weiter. ABI 5 bleibt.

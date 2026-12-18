@@ -46,7 +46,7 @@ impl Ansicht {
             .max(crate::figur::fassung(&v))
             .max(crate::ANSICHT);
         v["ansicht"] = f.into();
-        v
+        geprueft(v)
     }
 
     /// Die Ansicht als JSON-Text, so wie der Host sie liest.
@@ -361,4 +361,62 @@ pub fn formular(id: impl Into<String>, felder: &[Feld], knoepfe_: &[Knopf]) -> V
 /// Dialog fuer [`Ansicht::dialog`].
 pub fn dialog(titel: impl Into<String>, inhalt: Vec<Value>, knoepfe_: &[Knopf]) -> Value {
     json!({ "titel": titel.into(), "inhalt": inhalt, "knoepfe": knoepfe(knoepfe_) })
+}
+
+/// Bricht in Tests bei einer doppelten `id` ab; im wasm kommt die Ansicht unveraendert zurueck. Die Pruefung steht
+/// hier am Dateiende und nicht in `wert`: jede Zeile davor verschiebt die Zeilennummern, die Rust in die .wasm
+/// schreibt. Dann hat jedes Modul einen neuen Abdruck, und ein Mensch muss jedes auf jedem PC neu freigeben.
+#[inline(always)]
+fn geprueft(v: Value) -> Value {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(id) = doppelte_id(&v) {
+        panic!("id doppelt: {id}. Das Hauptfenster weist die ganze Ansicht ab, auch bei zwei Formularen mit gleichem Knopf.");
+    }
+    v
+}
+
+/// Erste `id`, die in der Ansicht zweimal steht. Felder zaehlen nicht (nur im eigenen Formular eindeutig), ebenso
+/// wenig die Knoten eines Graphen. Laeuft nur in Tests, nicht im wasm: dort prueft das Hauptfenster selbst.
+#[cfg(not(target_arch = "wasm32"))]
+fn doppelte_id(ansicht: &Value) -> Option<String> {
+    fn gehen(v: &Value, gesehen: &mut std::collections::BTreeSet<String>) -> Option<String> {
+        if let Value::Array(liste) = v {
+            return liste.iter().find_map(|w| gehen(w, gesehen));
+        }
+        if v.get("art").is_some() {
+            if let Some(id) = v.get("id").and_then(Value::as_str) {
+                if !gesehen.insert(id.to_string()) {
+                    return Some(id.to_string());
+                }
+            }
+        }
+        ["leiste", "inhalt", "kinder", "knoepfe", "dialog"]
+            .iter()
+            .find_map(|k| v.get(*k).and_then(|w| gehen(w, gesehen)))
+    }
+    gehen(ansicht, &mut std::collections::BTreeSet::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zwei_formulare(erster: &str, zweiter: &str) -> Ansicht {
+        let f = [feld("pfad", "Pfad", Feldtyp::Text, json!(""))];
+        let mut a = Ansicht::neu("Probe");
+        a.inhalt.push(formular("a", &f, &[knopf(erster, "Los")]));
+        a.inhalt.push(formular("b", &f, &[knopf(zweiter, "Los")]));
+        a
+    }
+
+    #[test]
+    fn gleiche_felder_in_zwei_formularen_sind_erlaubt() {
+        zwei_formulare("a_los", "b_los").wert();
+    }
+
+    #[test]
+    #[should_panic(expected = "id doppelt: los")]
+    fn gleicher_knopf_in_zwei_formularen_faellt_im_test_auf() {
+        zwei_formulare("los", "los").wert();
+    }
 }

@@ -70,7 +70,7 @@ impl std::fmt::Display for Fehler {
 
 impl std::error::Error for Fehler {}
 
-fn rufen(name: &str, args: Value) -> Result<Value, Fehler> {
+pub(crate) fn rufen(name: &str, args: Value) -> Result<Value, Fehler> {
     match crate::werkzeug(name, &args) {
         Antwort::Ok(v) => Ok(v),
         Antwort::Abgewiesen { code, message, next } => Err(Fehler::Abgewiesen { code, message, next }),

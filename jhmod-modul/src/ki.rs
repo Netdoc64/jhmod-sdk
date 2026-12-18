@@ -117,7 +117,9 @@ pub fn pruefen(manifest: &Value, anleitung: Option<&[u8]>) -> Vec<Befund> {
     let mut aus = Vec::new();
     let wann = ki["wann"].as_str().unwrap_or("");
     let werkzeuge = texte(ki.get("werkzeuge"));
-    let erlaubt = texte(manifest.get("werkzeuge"));
+    // `bietet`: was das Modul Agenten anbietet, darf die Karte nennen wie ein gerufenes Werkzeug.
+    let mut erlaubt = texte(manifest.get("werkzeuge"));
+    erlaubt.extend(texte(manifest.get("bietet")));
     let origins: BTreeSet<String> = texte(manifest.get("origins")).iter().map(|o| o.to_lowercase()).collect();
 
     let zeichen = wann.chars().count();
@@ -146,7 +148,7 @@ pub fn pruefen(manifest: &Value, anleitung: Option<&[u8]>) -> Vec<Befund> {
         if !ist_name(n) {
             aus.push(befund("ki_werkzeuge_ungueltig", format!("{n} ist kein Werkzeugname")));
         } else if !erlaubt.contains(n) {
-            aus.push(befund("ki_werkzeuge_ungueltig", format!("{n} steht nicht in werkzeuge")));
+            aus.push(befund("ki_werkzeuge_ungueltig", format!("{n} steht nicht in werkzeuge oder bietet")));
         }
     }
 

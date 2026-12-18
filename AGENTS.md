@@ -30,6 +30,8 @@ Zwei Fälle:
 | Beispielmodul | `beispiele/zaehler/` |
 | Vorlage mit Bauplan für Agenten | `vorlage/` (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ki.md`) |
 | Prüfwerkzeuge | `werkzeuge/wasm-pruefen.mjs`, `werkzeuge/vorlage-pruefen.mjs`, `werkzeuge/bauplan-pruefen.mjs` |
+| Prüfstand (Modul ohne Host ausprobieren) | `werkzeuge/pruefstand.mjs` |
+| Werkzeuge des Hosts Jihad | `docs/WERKZEUGE.md`, `jhmod-modul/werkzeuge.json` (erzeugt von Jihad, nicht von Hand ändern) |
 
 ## Regeln
 
@@ -45,8 +47,10 @@ Zwei Fälle:
   Antworten so, dass ein Aufsatz nicht bricht.
 - **Platzhalter der Vorlage.** In `vorlage/` sind doppelte geschweifte Klammern Platzhalter von cargo-generate. Nur
   `project-name`, `crate_name` und `beschreibung` benutzen; alles andere lässt `vorlage-pruefen.mjs` scheitern.
-- **Öffentliches Repo.** Hier stehen keine Namen, Pfade oder Interna eines bestimmten Hosts oder Rechners, keine
-  Geheimnisse und keine Adressen außer der des SDK selbst.
+- **Öffentliches Repo.** Jihad darf als Host genannt werden, mit dem, was ein Modul von ihm sieht: Werkzeuge,
+  Abweisungen, Bereiche der Oberfläche. Nicht hierher gehören Pfade und Dateinamen aus dem Repo von Jihad, Interna
+  seiner Engine, Rechnernamen, Geheimnisse und Adressen außer der des SDK selbst. Einen Kanal von Jihad nennst du
+  öffentlich nur `closed-stock`. Den Werkzeugkatalog ändert nur sein Erzeuger in Jihad; jede Hand-Änderung fällt dort auf.
 - Unbekannte Ereignisse bleiben `Ereignis::Anderes`; neue Ereignisarten brechen kein bestehendes `match`.
 
 ## Prüfen
@@ -60,6 +64,7 @@ cargo clippy --target wasm32-unknown-unknown -- -D warnings
 cargo test
 cargo build --release --target wasm32-unknown-unknown
 node werkzeuge/wasm-pruefen.mjs target/wasm32-unknown-unknown/release/zaehler.wasm
+node werkzeuge/pruefstand.mjs target/wasm32-unknown-unknown/release/zaehler.wasm --manifest beispiele/zaehler/jhmod.json --knoepfe
 node werkzeuge/bauplan-pruefen.mjs
 node werkzeuge/vorlage-pruefen.mjs
 cargo publish --dry-run -p jhmod-modul

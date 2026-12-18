@@ -1,5 +1,5 @@
 {
-  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v9 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank, v8 nur fuer die Art figur, v9 nur fuer nurAbFassungFelder der Figur). Datenstroeme des Hosts kommen als stromEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
+  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v9 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank, v8 nur fuer die Art figur, v9 nur fuer nurAbFassungFelder der Figur). Datenstroeme des Hosts kommen als stromEreignisse, Meldungen aus der Seite des eigenen Profils als seitenEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
   "abi": 5,
   "unterstuetzt": [3, 4, 5],
   "abiAkzeptiert": [3, 4, 5],
@@ -24,6 +24,18 @@
     "werkzeugName": "jhmod.zufall",
     "faehigkeit": "zufall",
     "codes": { "ok": 0, "speicher": -1, "zuViele": -2, "host": -3, "zuViel": -4 }
+  },
+  "ereignisUhr": {
+    "hinweis": "Ein Host mit Uhr setzt in jedes Ereignis das Feld zeitMs: Millisekunden seit 1970 (UTC), nicht negativ, ganze Zahl. Das SDK liest es mit uhr::jetzt_ms(). Fehlt das Feld oder ist es ungueltig, gibt es keine Uhr (None).",
+    "feld": "zeitMs"
+  },
+  "denker": {
+    "hinweis": "Ein Modul laesst den Host mit einem gewaehlten Denker denken (Faehigkeit denken, ab Werk aus). Kein neuer Import: die Rufe laufen ueber jhmod.rufen unter den Namen werkzeugNamen. Die Liste nennt nur kennung, titel und art (cli oder api), nie Schluessel, Adresse oder Modellnamen. Ein Denkschritt antwortet mit text oder werkzeugrufe; Rollen im Gespraech: nutzer, denker, werkzeug. Ein Eintrag der Rolle werkzeug traegt id, name, ergebnis und args (die Argumente des Rufs als Objekt; fehlt das Feld, gilt {}). Das Modul reicht fremde Inhalte nur als nutzer oder werkzeug herein, nie als system.",
+    "faehigkeit": "denken",
+    "werkzeugNamen": { "liste": "jhmod.denker_liste", "denken": "jhmod.denken" },
+    "rollen": ["nutzer", "denker", "werkzeug"],
+    "arten": ["cli", "api"],
+    "grenzen": { "denkerMax": 16, "gespraechMax": 64, "textMaxBytes": 32768, "werkzeugeMax": 40, "rufeJeSchrittMax": 8, "rundenMax": 12, "rundenVorgabe": 4 }
   },
   "werkzeugNameMax": 64,
   "ereignisse": {
@@ -60,6 +72,10 @@
   "stromEreignisse": {
     "strom": ["art", "quelle", "v", "daten"]
   },
+  "seitenEreignisse": {
+    "seite": ["art", "profil", "sorte", "daten"]
+  },
+  "seitenGrenzen": { "datenMaxBytes": 16384, "sorteMaxZeichen": 32, "profilMaxZeichen": 64 },
   "abschnittAktionen": ["gezogen", "geteilt"],
   "antwort": {
     "ok": ["ok", "ergebnis"],
@@ -143,13 +159,35 @@
   "handleMuster": "^(?!.*[.][.])[A-Za-z0-9][A-Za-z0-9._-]*$",
   "eintragMuster": "^[0-9]{1,15}$",
   "seitenverhaeltnisMuster": "^[1-9][0-9]?:[1-9][0-9]?$",
+  "schnittstellen": {
+    "hinweis": "Was ein Modul anbietet, beschreibt je Schnittstelle eine Datei schnittstellen/<name>-<haupt>.json; Form: schnittstelle.schema.json. Sie reist im .wasm als eigener Abschnitt, jede Datei mit einem Nullbyte dahinter (Makro jhmod_schnittstelle!). wirkungen von leicht nach schwer; fehlt die Angabe, gilt die letzte. schemaWorte: mehr darf in eingabe und ausgabe nicht stehen. Texte unterliegen kiKarte.verboten ohne links. Die Beschreibung gibt keine Rechte. Pruefen und zwei Fassungen vergleichen: werkzeuge/schnittstelle.mjs.",
+    "abschnitt": "jhmod.schnittstellen",
+    "ordner": "schnittstellen",
+    "hoechst": 8,
+    "dateiHoechstBytes": 131072,
+    "werkzeugeHoechst": 64,
+    "tiefeHoechst": 8,
+    "wirkungen": ["liest", "aendert", "unumkehrbar"],
+    "schemaWorte": ["type", "description", "properties", "required", "additionalProperties", "items", "enum", "const", "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "uniqueItems"],
+    "codes": {
+      "schnittstelle_ungueltig": "Datei passt nicht zur Form",
+      "schnittstelle_name": "Name, Stand oder seit passt nicht zum Modul, zur Datei oder zueinander",
+      "schnittstelle_zu_gross": "Zu viele Schnittstellen oder Werkzeuge, oder Datei groesser als dateiHoechstBytes",
+      "schnittstelle_schema": "eingabe oder ausgabe nutzt ein Wort, das nicht erlaubt ist",
+      "schnittstelle_beispiel": "Das Beispiel passt nicht zu eingabe oder ausgabe",
+      "schnittstelle_inhalt": "Versteckter Text, Anweisung an eine KI oder etwas, das nach einem Geheimnis aussieht",
+      "bietet_abweichend": "bietet im Manifest und die beschriebenen Werkzeuge sind nicht dieselben",
+      "schnittstelle_bruch": "Die neue Fassung bricht bestehende Aufrufer; sie braucht eine neue Hauptfassung",
+      "schnittstelle_stand": "Geaendert, aber stand oder seit stimmt nicht"
+    }
+  },
   "kiKarte": {
     "hinweis": "KI-Karte eines Moduls: Feld ki im Manifest und die Anleitung ki.md, im .wasm als eigener Abschnitt (custom section). Die Karte gibt keine Rechte. Pruefen: jhmod_modul::ki::pruefen; ein Host prueft mit denselben Regeln und kommt bei tests/ki-karten.json zum selben Urteil.",
     "abschnitt": "jhmod.ki",
     "anleitung": "ki.md",
     "wannHoechstZeichen": 160,
     "anleitungHoechstBytes": 8192,
-    "werkzeugeHoechst": 24,
+    "werkzeugeHoechst": 40,
     "ueberschriften": ["Zweck", "Abläufe", "Grenzen", "Mensch"],
     "verboten": {
       "versteckt": ["<!--", "<script", "<style", "<iframe", "<img", "@import", "​", "‌", "‍", "⁠", "﻿"],
@@ -160,7 +198,7 @@
     "codes": {
       "ki_ungueltig": "Feld ki oder Anleitung passt nicht zum Format",
       "ki_wann_ungueltig": "wann leer, zu lang, mehrzeilig oder mit Werkzeugnamen",
-      "ki_werkzeuge_ungueltig": "ki.werkzeuge leer, zu viele, doppelt, kein Werkzeugname oder nicht in werkzeuge des Manifests",
+      "ki_werkzeuge_ungueltig": "ki.werkzeuge leer, zu viele, doppelt, kein Werkzeugname oder weder in werkzeuge noch in bietet des Manifests",
       "ki_anleitung_fehlt": "ki gesetzt, aber keine Anleitung im Paket",
       "ki_anleitung_zu_gross": "Anleitung groesser als anleitungHoechstBytes",
       "ki_werkzeug_unbekannt": "Anleitung nennt in Backticks ein Werkzeug ausserhalb von ki.werkzeuge",

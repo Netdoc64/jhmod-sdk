@@ -10,10 +10,13 @@
 //! Video bauen mit [`medien`] (Ansicht v3) und lesen deren Ereignisse mit
 //! [`medien::Medienereignis::aus`]. Laufende Werte aus einer freigegebenen
 //! Quelle des Hosts (etwa Hand-Punkte einer Kamera) liest es mit
-//! [`strom::Strom::aus`]. Zufall des Betriebssystems gibt [`zufall`] (Faehigkeit
+//! [`strom::Strom::aus`]; was in der Seite seines eigenen Profils geschieht (Faehigkeit
+//! `cdp_ereignisse`, ab Werk aus), liest es mit [`seite::Seite::aus`]. Zufall des Betriebssystems gibt [`zufall`] (Faehigkeit
 //! `zufall`, ABI 5). Wann und wie eine KI das Modul nutzt, beschreibt
 //! seine KI-Karte ([`ki`], [`jhmod_ki!`]); sie gibt keine Rechte. Ende-zu-Ende-Nachrichten zu einem anderen Rechner
-//! schickt es mit [`kanal`]; die Schluessel haelt der Host, nie das Modul.
+//! schickt es mit [`kanal`]; die Schluessel haelt der Host, nie das Modul. Mit einem gewaehlten Denker des Hosts denkt es mit
+//! [`denker`] (Faehigkeit `denken`, ab Werk aus). Was der Mensch ihm aus „Ueber mich“ einzeln zeigt, liest es mit
+//! [`nutzerbild`] (Faehigkeit `nutzerbild`, ab Werk aus).
 //!
 //! Der Vertrag steht maschinenlesbar in [`VERTRAG`] (`vertrag.json`) und
 //! beschrieben in `docs/ABI3.md` und `docs/ANSICHT.md` des Repos.
@@ -52,16 +55,21 @@
 pub mod angebot;
 pub mod ansicht;
 pub mod bild;
+pub mod denker;
 pub mod figur;
 pub mod graph;
 pub mod http;
 pub mod kanal;
 pub mod ki;
 pub mod medien;
+pub mod nutzerbild;
 pub mod profil;
 pub mod rahmen;
+pub mod schnittstelle;
+pub mod seite;
 pub mod speicher;
 pub mod strom;
+pub mod uhr;
 pub mod werkbank;
 pub mod zufall;
 

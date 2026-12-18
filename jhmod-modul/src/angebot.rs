@@ -52,6 +52,7 @@ pub fn ereignis_wie_host<M: crate::Modul>(modul: &mut M, ereignis: Value) -> Val
 pub fn __ereignis<M: crate::Modul>(modul: &mut M, ereignis: Value) -> Vec<u8> {
     let rufer = ereignis.get("rufer").and_then(Value::as_str).map(str::to_string);
     RUFER.with(|r| *r.borrow_mut() = rufer);
+    crate::uhr::__setzen(&ereignis);
     ANTWORT.with(|a| *a.borrow_mut() = None);
     modul.ereignis(crate::Ereignis::aus_json(ereignis));
     let ansicht = modul.ansicht();

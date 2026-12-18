@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "jhmod-schnittstelle",
+  "description": "Form einer Schnittstelle: was ein Modul anderen Modulen, Abläufen und einer KI anbietet. Geprüft von werkzeuge/schnittstelle.mjs; was sich hier nicht ausdrücken lässt (Name, bietet, Beispiele, erlaubte Schema-Wörter), prüft dieselbe Datei. Grenzen: vertrag.json, schnittstellen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "stand", "titel", "zweck", "werkzeuge"],
+  "properties": {
+    "format": { "const": "jhmod-schnittstelle" },
+    "version": { "const": 1 },
+    "name": { "type": "string", "maxLength": 100, "pattern": "^[a-z][a-z0-9-]{0,63}(?:\\.[a-z][a-z0-9-]{0,31})?/[1-9][0-9]{0,2}$", "description": "Modulkennung, wahlweise ein Teil dahinter, dann die Hauptfassung: whatsapp/1 oder whatsapp.kontakte/1." },
+    "stand": { "type": "string", "pattern": "^[1-9][0-9]{0,2}\\.(?:0|[1-9][0-9]{0,2})$", "description": "Hauptfassung.Nebenfassung. Die Nebenfassung steigt mit jeder Änderung." },
+    "titel": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "zweck": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "fehler": { "$ref": "#/$defs/fehler", "description": "Codes, mit denen jedes Werkzeug dieser Schnittstelle abweisen kann." },
+    "werkzeuge": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titel", "folge", "eingabe", "ausgabe", "fehler", "beispiel", "seit"],
+        "properties": {
+          "titel": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "wirkung": { "enum": ["liest", "aendert", "unumkehrbar"], "description": "Fehlt sie, gilt unumkehrbar. Eine Angabe des Herausgebers; sie lockert keine Prüfung." },
+          "folge": { "type": "string", "minLength": 1, "maxLength": 400, "description": "Ein bis drei Sätze für Menschen: was danach anders ist." },
+          "eingabe": { "type": "object" },
+          "ausgabe": { "type": "object" },
+          "fehler": { "$ref": "#/$defs/fehler" },
+          "beispiel": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["eingabe", "ausgabe"],
+            "properties": { "eingabe": { "type": "object" }, "ausgabe": { "type": "object" } }
+          },
+          "seit": { "type": "string", "pattern": "^[1-9][0-9]{0,2}\\.(?:0|[1-9][0-9]{0,2})$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "fehler": {
+      "type": "object",
+      "maxProperties": 60,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_.]{0,63}$" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 300 }
+    }
+  }
+}

@@ -131,6 +131,7 @@ export function hostBauen({ manifest, antworten = {}, handy = false, ohneFreigab
         let args;
         try { name = lies(wp, wl); args = JSON.parse(lies(ap, al)); } catch { return vertrag.rufcodes.speicher; }
         const antwort = ruf(name, args);
+        if (antwort === null) return vertrag.rufcodes.zuViele; // jhmod.http ueber rufen: zu viele Netzrufe je Ereignis
         protokoll.push({ werkzeug: name, args, antwort });
         return ablegen(antwort);
       },

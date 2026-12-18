@@ -43,8 +43,9 @@ Modul, auch für eines, das schon anders gebaut ist: Wer es anfasst, zieht es na
 
 **Bevor du ein neues Modul anlegst:**
 
-1. Sieh nach, was es schon gibt: im Katalog und im Store des Hosts und bei den Modulen, die der Mensch nennt. Frag
-   ihn, wenn du keinen Zugang hast.
+1. Sieh nach, was es schon gibt: im Katalog und im Store des Hosts und bei den Modulen, die der Mensch nennt. Das
+   SDK selbst enthält keinen Katalog der vorhandenen Module. Ohne Zugang frag den Menschen, was es schon gibt, und
+   schreib in die README, dass du es nicht prüfen konntest.
 2. Gibt es ein Modul für dieselbe Aufgabe, bau **kein zweites**. Es bleiben zwei Wege, in dieser Reihenfolge:
    - **Das vorhandene erweitern**: ein PR in dessen Repo, wenn die neue Funktion dorthin gehört.
    - **Ein Aufsatz-Modul bauen**: Es ruft die Werkzeuge, die das Grundmodul in `bietet` anbietet, und fügt nur das
@@ -180,8 +181,9 @@ Die Importe benutzt du nie direkt, sondern über die Crate:
 | `jhmod.http` | 4 | `http::senden(&Anfrage::get(url))` |
 | `jhmod.zufall` | 5 | `zufall::fuellen(&mut puffer)`, `zufall::bytes(n)` |
 
-**Welche ABI?** Nimm `abi = 4` (Manifest `"abi": 4`). Nur wenn das Modul `zufall` oder die Strom-Quelle `kanal`
-braucht, nimm 5; ein Modul für ABI 5 lädt nicht auf älteren Hosts. Wer `jhmod.zufall` benutzt, muss außerdem
+**Welche ABI?** Nimm `abi = 4` (Manifest `"abi": 4`). Braucht das Modul `zufall`, die Strom-Quelle `kanal`, eine
+Fähigkeit oder ein Werkzeug, das es erst ab ABI 5 gibt (im Katalog Spalte „ab ABI“, `abAbi` in `werkzeuge.json`,
+etwa `stimme_*` und `abschrift_audio`), nimm 5; ein Modul für ABI 5 lädt nicht auf älteren Hosts. Wer `jhmod.zufall` benutzt, muss außerdem
 `"faehigkeiten": ["zufall"]` ins Manifest schreiben, sonst lädt das Modul gar nicht.
 
 ## Ereignisse
@@ -306,7 +308,7 @@ einen neueren Host verlangt.
 | `format` | ja | immer `"jhmod-paket"` |
 | `version` | ja | immer `1` |
 | `art` | nein | `"modul"` (Vorgabe); `"stil"` ist ein Stil-Paket ohne Code und nicht Thema dieses Plans |
-| `id` | ja | Kennung: klein, Buchstaben, Ziffern, `-`, beginnt mit Buchstaben, 2 bis 64 Zeichen |
+| `id` | ja | Kennung: klein, Buchstaben, Ziffern, `-`, beginnt mit Buchstaben, 2 bis 64 Zeichen; zum lokalen Laden höchstens 32 |
 | `fassung` | ja | Version des Moduls, `MAJOR.MINOR.PATCH`, z. B. `"0.1.0"` |
 | `abi` | ja | `3`, `4` oder `5`, gleich wie `abi = …` in `jhmod_modul!` |
 | `titel` | nein | Anzeigename, 1 bis 80 Zeichen |
@@ -440,8 +442,8 @@ anderer Agent baut darauf auf, ohne den Quelltext zu lesen. Je Schnittstelle ein
 }
 ```
 
-- In `src/lib.rs` je Datei eine Zeile: `jhmod_modul::jhmod_schnittstelle!("../schnittstellen/wetter-1.json");`. Sie braucht
-  eine Crate nach 5.3.0; mit 5.3.0 die Datei schon schreiben und die Zeile weglassen.
+- In `src/lib.rs` je Datei eine Zeile: `jhmod_modul::jhmod_schnittstelle!("../schnittstellen/wetter-1.json");`. Das Makro
+  gibt es ab `jhmod-modul` 5.4.0.
 - `wirkung`: `liest` sieht nur nach, `aendert` verändert etwas, `unumkehrbar` erreicht andere Menschen oder lässt sich nicht
   zurücknehmen. Fehlt sie, gilt `unumkehrbar`. Im Zweifel die schwerere nehmen.
 - `folge` sagt einem Menschen ohne Vorwissen, was geschieht. `fehler` nennt jeden `code`, den das Werkzeug abweisend
@@ -553,7 +555,7 @@ node <sdk>/werkzeuge/pruefstand.mjs <wasm> --ereignis knopf:neu --ereignis einga
 node <sdk>/werkzeuge/pruefstand.mjs <wasm> --antworten antworten.json --ablauf ablauf.json --json
 ```
 
-- `--knoepfe` drückt nach `start` jeden Knopf einmal. `--ereignis` nimmt JSON (`{"art":"formular","id":"anlegen","knopf":"speichern","werte":{"name":"A"}}`),
+- `--knoepfe` drückt nach `start` jeden Knopf einmal; ein Knopf in einem Formular schickt das Formular mit Beispielwerten ab (eigener `wert` des Felds, sonst `Probe`, `1`, `true` oder die erste Option). `--ereignis` nimmt JSON (`{"art":"formular","id":"anlegen","knopf":"speichern","werte":{"name":"A"}}`),
   `takt` oder `art:id`; `--ablauf` eine Datei mit einer Liste solcher Ereignisse.
 - `--antworten` legt fest, was ein Werkzeug antwortet: `{ "<werkzeug>": <Antwort> }`, eine Liste wird der Reihe nach
   verbraucht. `<Antwort>` ist das JSON des Hosts, `{"ok": true, "ergebnis": …}` oder `{"ok": false, "code": …, "message": …, "next": …}`.
@@ -571,8 +573,16 @@ abweisen; was er abweist, weist Jihad sicher ab.
 **2. Ordner.** Jihad lädt nur aus einem eigenen Ordner, dessen Name mit `jhmod-` beginnt (Buchstaben, Ziffern, `.`, `_`,
 `-`), im Arbeitsordner von Jihad. Wo der liegt, zeigt Jihad im Bereich „Module“ unter „Selbst gebaute Module“; baut Jihad das Modul
 mit dir (der Mensch bittet seine KI, ein Modul zu bauen, und bestätigt das über Windows), legt es den Ordner selbst an und
-nennt ihn in der Frage. Darin liegt nach `cargo build --release --target wasm32-unknown-unknown` genau eine `.wasm` und
-daneben `jhmod.json`. Bedingungen: `id` aus `a`–`z`, `0`–`9` und `-`, höchstens 32 Zeichen, kein Gerätename von Windows
+nennt ihn in der Frage. Darin liegen genau eine `.wasm` und daneben `jhmod.json`, sonst nichts. `cargo build` legt die
+`.wasm` unter `target/` ab, du kopierst beide also selbst hinein:
+
+```
+cargo build --release --target wasm32-unknown-unknown
+mkdir -p <arbeitsordner>/jhmod-<id>
+cp target/wasm32-unknown-unknown/release/<crate>.wasm jhmod.json <arbeitsordner>/jhmod-<id>/
+```
+
+Unter Windows (PowerShell) dasselbe mit `New-Item -ItemType Directory -Force` und `Copy-Item`. Bedingungen: `id` aus `a`–`z`, `0`–`9` und `-`, höchstens 32 Zeichen, kein Gerätename von Windows
 (`con`, `nul`, `com1` …), nicht die `id` eines mitgelieferten oder anderen Moduls; Stufe nur `sandbox`; `abi` eine, die der
 Browser kennt.
 
@@ -582,8 +592,8 @@ das. Ohne gekennzeichnetes Hauptprofil geht es nicht. Danach steht das Modul als
 
 **4. Freigeben (Mensch).** „Freigeben …“ am Modul, wieder mit Fenster von Windows. Die Freigabe hängt am Abdruck der
 übersetzten Datei: baust du neu und der Mensch lädt neu, gilt sie nur weiter, wenn die Datei gleich geblieben ist; sonst
-gibt er neu frei. Jihad nimmt höchstens 64 Werkzeuge je Modul. Vor der Freigabe weist Jihad jeden Ruf mit
-`werkzeug_nicht_im_modul` ab.
+gibt er neu frei. Jihad nimmt höchstens 64 Werkzeuge je Modul. Vor der Freigabe weist Jihad jeden Ruf ab: im
+Hauptfenster mit `werkzeug_nicht_im_modul`, am Handy und bei Rufen auf `bietet` mit `werkzeug_nicht_freigegeben`.
 
 **5. Connector-Fähigkeiten (Mensch).** Werkzeuge mit `connector` im Katalog gehen über den Connector von Jihad unter dem
 Zugang `modul:<id>`. Der bekommt nichts von selbst, auch nicht, was andere KI-Programme dürfen: nur die Fähigkeiten, die
@@ -596,6 +606,12 @@ keinen Umweg. Am PC läuft das Modul im Hauptfenster von Jihad; am Handy führt 
 im Manifest bleibt es dort unsichtbar; die Ansicht wird auf die Arten aus `fernbedienung.arten` gekürzt. Am Handy gibt es
 kein `schirm` und kein Netz, nur Werkzeuge mit `laeufer` unter `wo` (andere: `werkzeug_unbekannt`), und manches Werkzeug
 fragt den Menschen vorher noch einmal. Probiere das mit `--handy`.
+
+**Wo ein Werkzeug geht, steht unter `wo`.** `hauptfenster` heißt: im Hauptfenster am PC; `laeufer` heißt: dort, wo
+Jihad das Modul selbst ausführt (Handy und Rufe auf `bietet`). Ein Werkzeug nur mit `laeufer` (etwa `stimme_*` und
+`abschrift_audio`) weist das Hauptfenster mit `werkzeug_unbekannt` ab; der Prüfstand tut das ohne `--handy` genauso.
+Baut dein Modul darauf, sag in der Ansicht am PC, dass es am Handy geht, und prüfe beide Wege: einmal ohne, einmal mit
+`--handy`.
 
 **7. Andere Module bauen darauf auf.** Was dein Modul in `bietet` anbietet, rufen andere über `modul_rufen` (Abschnitt
 „Auf einem anderen Modul aufbauen“). Jihad lässt den Ruf nur durch, wenn ein Mensch dein Modul dafür freigeschaltet hat,

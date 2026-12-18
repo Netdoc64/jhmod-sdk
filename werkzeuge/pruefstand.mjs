@@ -14,7 +14,7 @@
 //                             <Antwort> ist das JSON des Hosts: { "ok": true, "ergebnis": ... } oder { "ok": false, "code", "message", "next" }
 //   --ereignis <e>            weiteres Ereignis, mehrfach: JSON, art, art:id oder eingabe:id=wert (etwa knopf:plus)
 //   --ablauf <datei.json>     Liste von Ereignissen (JSON) nach start
-//   --knoepfe                 nach start jeden Knopf der Ansicht einmal druecken
+//   --knoepfe                 nach start jeden Knopf der Ansicht einmal druecken; Knoepfe eines Formulars schicken es mit Beispielwerten ab
 //   --handy                   wie der Modul-Laeufer (Handy, bietet): nur Werkzeuge mit wo laeufer, kein Netz, kein schirm
 //   --ohne-freigabe           wie direkt nach dem lokalen Laden: noch nichts freigegeben, jeder Ruf wird abgewiesen
 //   --ohne-connector          der Mensch hat dem Modul keine Connector-Faehigkeiten gegeben
@@ -86,6 +86,10 @@ export function hostBauen({ manifest, antworten = {}, handy = false, ohneFreigab
         'Nur Namen aus jhmod-modul/werkzeuge.json rufen. Werkzeuge anderer Module (bietet) beantwortet hier nur --antworten.');
     }
     if (w && handy && !w.wo.includes('laeufer')) return nein('werkzeug_unbekannt', `Das Werkzeug „${name}“ gibt es am Handy nicht.`, 'Am Handy nur Werkzeuge mit wo laeufer rufen.');
+    if (w && !handy && !w.wo.includes('hauptfenster')) {
+      return nein('werkzeug_unbekannt', `Dafür gibt es keine Freigaberegel: ${name}.`,
+        `${name} gibt es nur dort, wo Jihad das Modul selbst ausführt (wo laeufer: Handy, bietet). Im Hauptfenster am PC weist Jihad es ab; prüfe das mit --handy.`);
+    }
     if (w?.faehigkeit && !faehigkeiten.has(w.faehigkeit)) {
       return handy
         ? nein('faehigkeit_fehlt', `Das Werkzeug „${name}“ braucht die Fähigkeit ${w.faehigkeit}, und die ist für dieses Modul nicht gegeben.`, 'Ein Mensch gibt die Fähigkeit am PC frei (Module, Rechte).')
@@ -193,6 +197,36 @@ export function ereignisPruefen(e) {
   if (!alle[e?.art]) return [`Ereignis ${String(e?.art).slice(0, 20)} kennt der Vertrag nicht`];
   // Pflichtfelder nur fuer die Grundereignisse; Medien-, Werkbank- und andere Ereignisse tragen je nach Tat andere Felder.
   return (vertrag.ereignisse[e.art] ?? []).filter(f => !(f in e)).map(f => `Ereignis ${e.art}: Feld ${f} fehlt`);
+}
+
+/** Beispielwert eines Formularfelds: sein eigener wert, sonst einer, der zu typ passt. */
+function beispielWert(f) {
+  if (f.wert !== undefined && f.wert !== null && f.wert !== '') return f.wert;
+  if (f.typ === 'zahl') return 1;
+  if (f.typ === 'schalter') return true;
+  if (f.typ === 'auswahl') return f.optionen?.[0]?.wert ?? '';
+  return 'Probe';
+}
+
+/**
+ * Was --knoepfe schickt: jeden freien Knopf ausserhalb eines Formulars als knopf, jeden Knopf eines Formulars als
+ * formular mit Beispielwerten aller Felder (so schickt Jihad es, wenn der Mensch das Formular abschickt).
+ */
+export function knopfEreignisse(ansicht) {
+  const aus = [];
+  const gehe = (v, imFormular) => {
+    if (Array.isArray(v)) return v.forEach(x => gehe(x, imFormular));
+    if (!v || typeof v !== 'object') return;
+    if (v.art === 'formular' && typeof v.id === 'string') {
+      const werte = Object.fromEntries((v.felder ?? []).filter(f => typeof f?.id === 'string').map(f => [f.id, beispielWert(f)]));
+      for (const k of v.knoepfe ?? []) if (k && !k.aus && typeof k.id === 'string') aus.push({ art: 'formular', id: v.id, knopf: k.id, werte });
+      return;
+    }
+    if (v.art === 'knopf' && !imFormular && !v.aus && typeof v.id === 'string') aus.push({ art: 'knopf', id: v.id });
+    Object.values(v).forEach(x => gehe(x, imFormular));
+  };
+  gehe(ansicht, false);
+  return aus;
 }
 
 /** Kurzfassung einer Ansicht fuer Menschen und Agenten: Titel, Zahl der Elemente, Knoepfe, Formulare, Felder. */
@@ -320,6 +354,7 @@ export async function pruefen(o) {
     if (k?.faehigkeit && !(manifest.faehigkeiten ?? []).includes(k.faehigkeit)) bericht.hinweise.push(`${w} braucht die Fähigkeit ${k.faehigkeit}; sie fehlt unter faehigkeiten`);
     if (k && k.abAbi > (manifest.abi ?? vertrag.abi)) bericht.hinweise.push(`${w} gibt es erst ab ABI ${k.abAbi}`);
     if (k && o.handy && !k.wo.includes('laeufer')) bericht.hinweise.push(`${w} gibt es am Handy nicht`);
+    if (k && !o.handy && !k.wo.includes('hauptfenster')) bericht.hinweise.push(`${w} gibt es im Hauptfenster am PC nicht, nur am Handy und für bietet (--handy)`);
   }
   if (bericht.befunde.length) return bericht;
 
@@ -337,9 +372,7 @@ export async function pruefen(o) {
   try {
     const start = await schicken({ art: 'start' });
     const folge = [...o.ereignisse];
-    if (o.knoepfe && start.ansicht) {
-      folge.push(...ansichtKurz(start.ansicht).knoepfe.filter(k => !k.endsWith('(aus)')).map(k => ({ art: 'knopf', id: k.replace(/ \(gefahr\)$/, '') })));
-    }
+    if (o.knoepfe && start.ansicht) folge.push(...knopfEreignisse(start.ansicht));
     if (!o.ereignisse.length && !o.knoepfe) folge.push({ art: 'takt' }, ...(o.handy ? [] : [{ art: 'schirm', ansicht: vertrag.ansicht }]));
     for (const e of folge) {
       if (o.handy && e.art === 'schirm') { bericht.hinweise.push('schirm gibt es am Handy nicht; übersprungen'); continue; }

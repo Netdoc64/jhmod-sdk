@@ -1,6 +1,6 @@
 # Werkzeuge des Hosts Jihad
 
-Diese Datei erzeugt Jihad aus seinen eigenen Quellen; von Hand nicht ändern. Maschinenlesbar: [`jhmod-modul/werkzeuge.json`](../jhmod-modul/werkzeuge.json). Stand: SDK 5.3.0, ABI 5, 263 Werkzeuge.
+Diese Datei erzeugt Jihad aus seinen eigenen Quellen; von Hand nicht ändern. Maschinenlesbar: [`jhmod-modul/werkzeuge.json`](../jhmod-modul/werkzeuge.json). Stand: SDK 5.4.0, ABI 5, 263 Werkzeuge.
 
 Ein Werkzeug rufst du mit `werkzeug(name, &args)`. Es gilt erst, wenn es im Manifest unter `werkzeuge` steht und ein Mensch es in Jihad freigegeben hat; manche brauchen dazu eine Fähigkeit des Manifests (`faehigkeiten`) oder eine Fähigkeit des Connectors für den Zugang des Moduls. Beides gibt nur ein Mensch. Ausprobieren ohne Jihad: `node werkzeuge/pruefstand.mjs` (siehe `vorlage/AGENTS.md`, Abschnitt „An Jihad anschließen“).
 
@@ -272,7 +272,7 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `modul_einrichtung_zurueckziehen` | Withdraw a setup draft | `entwurf`* | ändert | `modulAnfragen` | an | ja |
 | `modul_schnittstellen` | What do installed modules offer other modules? | `modul`, `werkzeug` | liest | `modulBauen` | an | ja |
 | `modul_suchen` | Does a module for this already exist? | `wunsch`* | liest | `modulBauen` | an | ja |
-| `nachricht_abhaken` | Tick off a message | `id`* | (ändert) | `seiten` | an | ja |
+| `nachricht_abhaken` | Tick off a message | `id`* | ändert | `seiten` | an | ja |
 | `nachricht_anzeigen` | nachricht_anzeigen | `text`*, `von` | ändert | `seiten` | an | nein |
 | `nachrichten_liste` | List messages to the person | – | liest | `seiten` | an | ja |
 | `observe_workflow` | Look at the recorded page | `runId`* | liest | `lesen` | an | nein |
@@ -302,9 +302,9 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `recording_stop` | Beendet eine Aufnahme und liefert die erkannten Schritte, Eingaben und Hinweise | `recordingId`* | (ändert) | – | an | nein |
 | `replay_workflow` | Replay a workflow (acts on the portal) | `workflowId`*, `version`, `inputs` | unumkehrbar | `abspielen` + `bedienen` + `navigieren` | an | nein |
 | `seite_beschreibung` | seite_beschreibung | – | liest | `seiten` | an | nein |
-| `seite_loeschen` | Delete a page | `name`* | (ändert) | `seiten` | an | ja |
+| `seite_loeschen` | Delete a page | `name`* | unumkehrbar | `seiten` | an | ja |
 | `seite_oeffnen` | Get the address of a page | `name`* | liest | `seiten` | an | ja |
-| `seite_referenz_anlegen` | Create the reference pages | – | (ändert) | `seiten` | an | ja |
+| `seite_referenz_anlegen` | Create the reference pages | – | ändert | `seiten` | an | ja |
 | `seite_schreiben` | Write or replace a page (stays in the box) | `name`*, `html`*, `titel`*, `beschreibung`, `faehigkeiten`, `eingaben` | ändert | `seiten` | an | nein |
 | `seiten_liste` | List the pages (reads only) | – | liest | `seiten` | an | ja |
 | `situation_lesen` | situation_lesen | – | liest | `lage` | an | ja |
@@ -341,8 +341,8 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `tunnel_stand` | Read the state of the phone tunnel | – | liest | `kopplung` | an | ja |
 | `unterhaltung_lesen` | Read one conversation | `sitzung`*, `bis` | liest | `unterhaltungenLesen` | aus | ja |
 | `unterhaltungen_liste` | List the conversations with Jihad | – | liest | `unterhaltungenLesen` | aus | ja |
-| `variable_entfernen` | Remove a variable | `name`* | (ändert) | `seiten` | an | ja |
-| `variable_setzen` | Set a variable a page asks for | `seite`*, `name`*, `wert`* | (ändert) | `seiten` | an | ja |
+| `variable_entfernen` | Remove a variable | `name`* | unumkehrbar | `seiten` | an | ja |
+| `variable_setzen` | Set a variable a page asks for | `seite`*, `name`*, `wert`* | ändert | `seiten` | an | ja |
 | `variablen_lesen` | List variables | – | liest | `seiten` | an | ja |
 | `vorlage_entfernen` | Remove a template entry | `collection`*, `id`* | (ändert) | `vorlagenAendern` | an | ja |
 | `vorlage_speichern` | Save a template entry | `collection`*, `entry`* | (ändert) | `vorlagenAendern` | an | ja |

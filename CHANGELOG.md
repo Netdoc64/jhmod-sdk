@@ -6,6 +6,15 @@ Alle Änderungen an `jhmod-modul` und am Vertrag (`vertrag.json`). Format nach
 
 ## [Unveröffentlicht]
 
+## [5.4.0] – 2026-12-18
+
+Nach einer Probe mit einem fremden Agenten, der nur dieses SDK kannte:
+
+- Prüfstand: Werkzeuge, die es nur im Modul-Läufer gibt (`wo` ohne `hauptfenster`, etwa `stimme_*`), weist er ohne `--handy` mit `werkzeug_unbekannt` ab, wie das Hauptfenster.
+- Prüfstand: `--knoepfe` schickt Formulare mit Beispielwerten ab, statt ihre Knöpfe einzeln zu drücken.
+- Katalog: Grenzen von `stimme_sprechen` und `stimme_datei` und die Bedeutung von `gesendet`.
+- Bauplan: welche ABI bei Werkzeugen ab ABI 5, wo ein Werkzeug geht (`wo`), wie der Ladeordner entsteht, Abweisungen vor der Freigabe je Weg, Kennung höchstens 32 Zeichen zum lokalen Laden.
+
 ### Neu (Werkzeuge und Doku, kein Draht)
 
 - `docs/WERKZEUGE.md` und `jhmod-modul/werkzeuge.json`: Katalog der Werkzeuge, die der Host Jihad einem Modul anbietet, mit Argumenten, Wirkung (liest, ändert, unumkehrbar), nötiger Fähigkeit des Manifests und des Connectors, ab Werk an oder aus, ab welcher ABI, ob am Handy, Abweisungscodes mit Ausweg und, wo Jihad sie beschreibt, der Antwort. Jihad erzeugt ihn aus seinen eigenen Quellen.

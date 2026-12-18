@@ -62,6 +62,8 @@ cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo clippy --target wasm32-unknown-unknown -- -D warnings
 cargo test
+cargo test --all-features
+cargo clippy --all-targets --all-features -- -D warnings
 cargo build --release --target wasm32-unknown-unknown
 node werkzeuge/wasm-pruefen.mjs target/wasm32-unknown-unknown/release/zaehler.wasm
 node werkzeuge/pruefstand.mjs target/wasm32-unknown-unknown/release/zaehler.wasm --manifest beispiele/zaehler/jhmod.json --knoepfe

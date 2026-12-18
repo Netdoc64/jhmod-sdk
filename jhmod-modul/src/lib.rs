@@ -16,7 +16,8 @@
 //! seine KI-Karte ([`ki`], [`jhmod_ki!`]); sie gibt keine Rechte. Ende-zu-Ende-Nachrichten zu einem anderen Rechner
 //! schickt es mit [`kanal`]; die Schluessel haelt der Host, nie das Modul. Mit einem gewaehlten Denker des Hosts denkt es mit
 //! [`denker`] (Faehigkeit `denken`, ab Werk aus). Was der Mensch ihm aus „Ueber mich“ einzeln zeigt, liest es mit
-//! [`nutzerbild`] (Faehigkeit `nutzerbild`, ab Werk aus).
+//! [`nutzerbild`] (Faehigkeit `nutzerbild`, ab Werk aus). Signierte Daten-Dateien vom Dienst (etwa Selektoren) holt es mit
+//! `moduldaten` (Merkmal `moduldaten`, sonst nicht enthalten).
 //!
 //! Der Vertrag steht maschinenlesbar in [`VERTRAG`] (`vertrag.json`) und
 //! beschrieben in `docs/ABI3.md` und `docs/ANSICHT.md` des Repos.
@@ -62,6 +63,8 @@ pub mod http;
 pub mod kanal;
 pub mod ki;
 pub mod medien;
+#[cfg(feature = "moduldaten")]
+pub mod moduldaten;
 pub mod nutzerbild;
 pub mod profil;
 pub mod rahmen;

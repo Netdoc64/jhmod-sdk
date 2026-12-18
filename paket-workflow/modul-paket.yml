@@ -1,0 +1,94 @@
+name: Modul-Paket
+
+# Gemeinsamer Workflow: baut eine Fassung, packt sie und weist sie aus. Ein Modul-Repo ruft ihn bei einem Tag auf.
+#
+# bauen fuehrt Code des Moduls aus und kann sich darum NICHT ausweisen. ausweisen fuehrt nichts aus dem Repo aus: er
+# rechnet den SHA-256 des Pakets und laesst GitHub unterschreiben, aus welchem Commit es stammt. Aendert sich hier etwas,
+# gilt der neue Stand erst, wenn der Betreiber des Hosts den Commit freigegeben hat.
+
+on:
+  workflow_call:
+
+permissions: {}
+
+env:
+  # Stand des SDK, dessen Werkzeuge pruefen und packen: ein voller Commit, kein Zweig und kein Tag.
+  SDK_STAND: "SDK_STAND_EINTRAGEN"
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      artefakt: ${{ steps.ablegen.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: modul
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Netdoc64/jhmod-sdk
+          ref: ${{ env.SDK_STAND }}
+          path: sdk
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rust mit wasm32
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - name: Pruefen und bauen, mit genau den Abhaengigkeiten aus Cargo.lock
+        working-directory: modul
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked --release --target wasm32-unknown-unknown
+      - name: Packen
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          dateien=(modul/target/wasm32-unknown-unknown/release/*.wasm)
+          if [ "${#dateien[@]}" -ne 1 ]; then echo "Erwartet genau ein .wasm, gefunden: ${#dateien[@]}"; exit 1; fi
+          node sdk/werkzeuge/wasm-pruefen.mjs "${dateien[0]}"
+          node sdk/werkzeuge/packen.mjs modul "${dateien[0]}" modul.jhmod "$TAG"
+      - id: ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: modul-paket
+          path: modul.jhmod
+          if-no-files-found: error
+
+  ausweisen:
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.bauen.outputs.artefakt }}
+          path: paket
+          merge-multiple: true
+      - name: Ausweisen
+        env:
+          DIENST: ${{ vars.JHMOD_DIENST }}
+        run: |
+          set -euo pipefail
+          case "$DIENST" in
+            https://*) ;;
+            *) echo "Die Variable JHMOD_DIENST fehlt: die https-Adresse, die dir der Betreiber deines Hosts nennt (Settings, Variables, Actions)."; exit 1 ;;
+          esac
+          abdruck=$(sha256sum paket/modul.jhmod | cut -d ' ' -f 1)
+          token=$(curl -sSf --max-time 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=jhmod-paket%3A$abdruck" | jq -er .value)
+          echo "::add-mask::$token"
+          antwort=$(jq -n --arg t "$token" '{token: $t}' | curl -sS --max-time 60 --retry 3 -w '\n%{http_code}' \
+            -H 'content-type: application/json' --data-binary @- "${DIENST%/}/v1/bauausweis")
+          echo "Paket sha256 $abdruck" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Antwort: $antwort"
+          [ "$(tail -n 1 <<< "$antwort")" = 200 ]

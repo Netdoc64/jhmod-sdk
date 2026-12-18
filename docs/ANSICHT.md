@@ -301,15 +301,24 @@ was kein Objekt ist oder die Grenze überschreitet.
 
 ## Handy (Fernbedienung)
 
-Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...]}`, dass es eine Handy-Ansicht hat. Ohne das Feld
+Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...], "auffrischen": true}`, dass es eine Handy-Ansicht hat. Ohne das Feld
 bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
 
-- Das Handy zeichnet nativ nur diese Arten: `text`, `knopf`, `gruppe`, `kachel`, `formular`, `graph`, `bild`.
+- Das Handy zeichnet nativ nur diese Arten: `text`, `knopf`, `gruppe`, `kachel`, `formular`, `graph`, `bild`, `marke`,
+  `hinweis`, `suche`, `auswahl`, `schalter`.
   `arten` nennt die Teilmenge, die das Modul auf dem Handy nutzt; sie ist eine Teilmenge dieses Wortschatzes.
-- Alles andere ignoriert das Handy (kein Platzhalter, kein Absturz): `marke`, `hinweis`, `suche`, `auswahl`,
-  `schalter`, `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`, `werkbank`, `figur`. Kein freies HTML, keine WebView,
-  keine Skript-Brücke.
-- Ereignisse wie am PC: `knopf` (mit der `id`; bei `graph` `<graph-id>:<knoten-id>`) und `formular` mit allen
+  `text`, `marke` und `hinweis` zeigt es immer, damit keine Warnung still fehlt.
+- Nur am PC gibt es `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`, `werkbank`, `figur`. Das Handy lässt sie
+  weg und nennt sie in einem Satz am Ende. Kein freies HTML, keine WebView, keine Skript-Brücke.
+- Passt eine Ansicht nicht auf das Handy (etwa 12 KB), fällt hinten weg, was zu viel ist, mit einem Satz dazu. Das Wichtige
+  gehört nach vorn.
+- Kein Knopf trägt die Modul-ID als `id`: am Handy heißt das „Ansicht öffnen“ und kommt nicht als `knopf` an.
+- `auffrischen: true` (wahlfrei): solange die Ansicht am Handy offen ist, bekommt das Modul alle paar Sekunden ein `takt` und
+  soll dabei nur neu laden, was es zeigt. Dabei gehen nur Werkzeuge der Klasse `liest`. Wer bei `takt` arbeitet (Läufe
+  auswerten, Zeitpläne), lässt das Feld weg. Ein älterer Host lehnt ein Manifest mit `auffrischen` oder den Arten `marke`,
+  `hinweis`, `suche`, `auswahl`, `schalter` ab.
+- Ereignisse wie am PC: `knopf` (mit der `id`; bei `graph` `<graph-id>:<knoten-id>`), `eingabe` (bei `suche`, `auswahl`,
+  `schalter`) und `formular` mit allen
   Werten und dem gedrückten Knopf (`formular_knopf`). Das Handy schickt sie als Kanal-Art `modul_knopf`; der Host leitet sie an das Modul und liefert die
   neue Ansicht zurück.
 - Ein Knopf mit Stil `gefahr` verlangt `nachfrage`, auch auf dem Handy; der Mensch bejaht sie dort, bevor das

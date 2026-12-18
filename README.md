@@ -13,6 +13,11 @@ Netz und keine Dateien; was es darf, legt der Host fest.
 | Beispielmodul | [`beispiele/zaehler/`](beispiele/zaehler/) |
 | Vorlage für ein neues Modul-Repo | [`vorlage/`](vorlage/) |
 | Bauplan für Coding-Agenten (Claude Code, Codex, Gemini CLI) | [`vorlage/AGENTS.md`](vorlage/AGENTS.md), [`AGENTS.md`](AGENTS.md) |
+| Werkzeuge des Hosts Jihad: Argumente, Rechte, Abweisungen | [`docs/WERKZEUGE.md`](docs/WERKZEUGE.md), [`jhmod-modul/werkzeuge.json`](jhmod-modul/werkzeuge.json) |
+| Prüfstand: ein Modul ohne Host ausprobieren | [`werkzeuge/pruefstand.mjs`](werkzeuge/pruefstand.mjs) |
+| Schnittstellen prüfen und vergleichen | [`werkzeuge/schnittstelle-cli.mjs`](werkzeuge/schnittstelle-cli.mjs) |
+| Paket packen (`.jhmod`) | [`werkzeuge/packen.mjs`](werkzeuge/packen.mjs) |
+| Ausgewiesene Pakete: Workflow für Fassungen | [`paket-workflow/`](paket-workflow/) |
 | Versionen und Zusage | [`VERSIONIERUNG.md`](VERSIONIERUNG.md), [`CHANGELOG.md`](CHANGELOG.md) |
 
 ## Ein neues Modul
@@ -42,6 +47,19 @@ Ohne `abi = …` im Makro meldet das Modul ABI 5. Hosts im Umlauf laden zum Teil
 
 Ausgeliefert wird die `.wasm`-Datei. Die Übersetzung für die Laufzeit des Hosts geschieht bei der Installation.
 
+## An Jihad anschließen
+
+Jihad ist der Host dieses SDK. Ohne Jihad probierst du ein gebautes Modul auf dem Prüfstand aus (nur Node ab 20): er
+schickt Ereignisse, beantwortet Werkzeugrufe so, wie Jihad sie beantworten oder abweisen würde, und prüft jede Ansicht.
+
+```
+node werkzeuge/pruefstand.mjs mein-modul/target/wasm32-unknown-unknown/release/mein_modul.wasm --knoepfe
+```
+
+Welche Werkzeuge Jihad anbietet und was jedes braucht, steht in [`docs/WERKZEUGE.md`](docs/WERKZEUGE.md). Wie das Modul
+in Jihad kommt, was dabei nur ein Mensch tut (laden, freigeben, Rechte geben) und was der Prüfstand nicht nachbaut, steht
+im Bauplan, Abschnitt „An Jihad anschließen“ in [`vorlage/AGENTS.md`](vorlage/AGENTS.md).
+
 ## Entwickeln am SDK
 
 ```
@@ -50,12 +68,13 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 cargo build --release --target wasm32-unknown-unknown
 node werkzeuge/wasm-pruefen.mjs target/wasm32-unknown-unknown/release/zaehler.wasm
+node werkzeuge/pruefstand.mjs target/wasm32-unknown-unknown/release/zaehler.wasm --manifest beispiele/zaehler/jhmod.json --knoepfe
 node werkzeuge/vorlage-pruefen.mjs
 cargo publish --dry-run -p jhmod-modul
 ```
 
-`wasm-pruefen.mjs` lädt ein gebautes Modul und prüft Exporte, Importe, `jhmod_abi()` und eine Ansicht gegen
-`vertrag.json`. `vorlage-pruefen.mjs` erzeugt aus der Vorlage ein Modul und baut es gegen die Crate dieses Repos.
+`wasm-pruefen.mjs` lädt ein gebautes Modul und prüft Exporte, Importe, `jhmod_abi()` und den Aufbau der Ansicht gegen
+`vertrag.json`. `docs/WERKZEUGE.md` und `jhmod-modul/werkzeuge.json` erzeugt Jihad; hier nicht von Hand ändern. `vorlage-pruefen.mjs` erzeugt aus der Vorlage ein Modul und baut es gegen die Crate dieses Repos.
 Eine gewollte Änderung der Beispielansicht schreibt `JHMOD_BEISPIEL_NEU=1 cargo test` neu.
 
 Eine Änderung am Vertrag ist eine Änderung am Draht: sie braucht einen Eintrag im Changelog und die passende

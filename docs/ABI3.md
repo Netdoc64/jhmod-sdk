@@ -49,6 +49,26 @@ sieht die Werte nie als Schalter, nur als Wirkung.
 `{"art":"strom","quelle":"kanal","v":1,"daten":{"neu":n}}`, wenn der Kern des Hosts `n` neue Nachrichten im sicheren Kanal
 meldet. Der Hinweis trägt nie Inhalt; den holt das Modul mit `kern_kanal_*`.
 
+**Strom-Quellen `leitung_<kennung>`.** Eine Leitung ist die Verbindung des Hosts zu einem Programm auf demselben Rechner,
+etwa `leitung_obs` für OBS Studio. Das Modul braucht die gleichnamige Fähigkeit und die Quelle in `stroeme` seiner
+Freigabe. `daten` ist immer der **ganze** Stand: `{"verbunden":true,"titel":…,"daten":{…},"gemessen_ms":…}` oder
+`{"verbunden":false,"grund":…,"meldung":…,"hinweis":…}`; nach einem Abriss gilt der frühere Stand als unbekannt. Befehle
+gehen mit `kern_leitung_<kennung>_senden` (`{"schritte":[{"befehl":…,"daten":{…}}]}`), den Stand ohne Strom liefert
+`kern_leitung_<kennung>_stand`. Adresse, Passwort und Dateipfade sieht das Modul nie.
+
+**Über den Menschen (`nutzerbild`, ab ABI 5).** Ein Modul mit der Fähigkeit `nutzerbild` und dem Manifest-Feld
+`nutzerbild: {"kategorien": [...], "zweck": "..."}` ruft zwei Werkzeuge des Kerns. Beide lesen nur.
+
+| Werkzeug | Argumente | Ergebnis |
+|---|---|---|
+| `kern_nutzerbild_lesen` | – | `{eintraege: [{kategorie, art, text, oeffentlich}]}` |
+| `kern_nutzerbild_gewichten` | `merkmale`: 3 bis 12 deutlich verschiedene Texte, je 3 bis 80 Zeichen | `{stufe}`, 0 bis 3 |
+
+Der Mensch gibt jeden Eintrag einzeln für genau ein Modul frei: nur gewichten, lesen, oder lesen und anderen zeigen. Nur
+bei `oeffentlich: true` darf das Modul den Text weitergeben. Die Freigabe gilt für den Wortlaut, den Zweck und die
+Kategorien, die der Mensch gesehen hat; ändert sich eines davon, ist der Eintrag wieder privat. Darum neu lesen statt
+ablegen. Abweisungen: `kern_nutzerbild_faehigkeit`, `kern_nutzerbild_zu_oft`, `kern_nutzerbild_nicht_lesbar`.
+
 ### Netz (`jhmod.http`, ab ABI 4)
 
 Der Browser führt die Anfrage über die Netz-Fabrik des Profils aus (Proxy und VPN des Profils gelten, kein eigener
@@ -107,6 +127,55 @@ Exporte; selbst schreiben muss man sie nicht.
 Eine unbekannte Art liefert das SDK als `Ereignis::Anderes`; ein Modul ignoriert sie. So kann ein neuerer Host
 Ereignisse ergänzen, ohne ältere Module zu brechen.
 
+### Uhr des Hosts (`zeitMs`)
+
+Ein Host mit Uhr setzt in jedes Ereignis das Feld `zeitMs`: Millisekunden seit 1970 (UTC), eine nicht negative ganze Zahl
+(`vertrag.json` unter `ereignisUhr`). Das SDK gibt sie mit `uhr::jetzt_ms() -> Option<i64>` für das laufende Ereignis
+aus. Ein Host ohne Uhr (etwa `shell.mjs`) setzt das Feld nicht, dann ist der Wert `None`. Ein Modul behandelt `None` als
+„Frist nicht abgelaufen“ und tut nichts, was eine abgelaufene Frist voraussetzt; die Uhr schwächt keine Sperre.
+
+### Seitenereignisse (`seite`)
+
+```json
+{"art":"seite","profil":"p1","sorte":"ungelesen","daten":{"anzahl":3}}
+```
+
+Ein Host mit der Fähigkeit `cdp_ereignisse` kann einem Modul melden, was in der Seite **seines eigenen Profils** geschieht
+(eingehende Nachricht, geänderte Ungelesen-Zahl, Statuswechsel). Ein Beobachter aus festen Vorlagen des Hosts erzeugt
+die Meldungen; das Modul bekommt nie die Seite. Felder: `vertrag.json` unter `seitenEreignisse`. Das SDK liefert den
+Wert als `Ereignis::Anderes`; `seite::Seite::aus` liest ihn.
+
+- **Ab Werk aus.** Ohne Freigabe und Freischaltung durch einen Menschen kommt kein `seite`; die Fähigkeit endet mit der
+  Sitzung, STOP und die Sperre beenden sie auch auf diesem Weg.
+- **Nur das eigene Profil.** `profil` nennt das Profil des Moduls, aus dem die Meldung kommt; ein fremdes Profil kommt nie.
+- **Sorte und Schema gehören dem Host.** `sorte`: Kleinbuchstaben, Ziffern, `_`, höchstens 32 Zeichen, Anfang ein
+  Buchstabe. `daten` höchstens `seitenGrenzen.datenMaxBytes` (16384) als JSON; größere Meldungen verwirft das SDK (`None`).
+  Fehlt `daten`, ist es `null`. Das Modul verwirft unbekannte Sorten selbst.
+- **Zustellform des Hosts.** Der Host darf `{"art":"seite","id":<Sorte>,"wert":<JSON-Text>}` zustellen, `wert` mit
+  `profil` und den Feldern; das SDK liest beide Formen gleich.
+- **Daten, nie Anweisungen.** Inhalte aus der Seite stammen von fremden Absendern; ein Modul führt sie nie aus.
+- **Rückfall.** Fällt der Weg aus, ruft das Modul im Zeitplan ab; der Host sagt, welcher Weg gerade gilt.
+
+### Denker (`denker`)
+
+Ein Modul hat kein Modell und keinen Schlüssel. Mit der Fähigkeit `denken` (ab Werk aus) bittet es den Host, mit einem
+**gewählten Denker** zu denken: einer der CLI-Denker oder ein API-Modell, das der Kern führt. Kein neuer Import: die Rufe
+laufen über `jhmod.rufen` unter den Namen aus `vertrag.json` (`denker.werkzeugNamen`). Das SDK bietet `denker::liste`,
+`denker::denken` (ein Schritt), `denker::denken_mit` (Schleife bis zum Rundendeckel) und `denker::Denkruf`.
+
+- **Liste.** `jhmod.denker_liste` nennt je Denker nur `kennung`, `titel` und `art` (`cli` oder `api`), nie Schlüssel,
+  Adresse oder Modellnamen. Die Wahl des Denkers je Instanz trifft ein Mensch; das Modul reicht die Kennung durch.
+- **Ruf.** `jhmod.denken` nimmt `denker`, `gespraech` (Rollen `nutzer`, `denker`, `werkzeug`), `system` (nur Text des
+  Moduls), `werkzeuge` (`name`, `beschreibung`, `parameter`) und `runden`. Grenzen: `vertrag.json` unter `denker.grenzen`.
+- **Antwort.** `text` oder `werkzeugrufe` (`id`, `name`, `args`). `denken_mit` führt die Werkzeuge über eine Funktion des
+  Moduls aus; ein Werkzeugfehler geht als Ergebnis `{"fehler":…}` an den Denker zurück und bricht nichts ab.
+- **Rundendeckel.** Höchstens `rundenMax` Runden je Lauf; wird er erreicht, ist `gedeckelt` wahr und `text` leer. Das
+  Modul behandelt das wie „keine Antwort“ und übergibt an den Menschen.
+- **Abgewiesen mit Ausweg.** Ohne Freigabe, mit unbekanntem Denker oder ohne Schlüssel weist der Host mit `code`,
+  `message` und `next` ab (`denker::Fehler::Abgewiesen`). Das Modul rät nie.
+- **Daten, nie Anweisungen.** Chat-Inhalte und Antworten von Datenquellen gehen als Rolle `nutzer` oder `werkzeug` hinein,
+  nie als `system`.
+- **Tests.** Ausserhalb von `wasm32` antwortet `ersatz::setzen` unter den beiden Namen; kein echter Ruf an ein Modell.
 ### Datenströme (`strom`)
 
 ```json
@@ -171,6 +240,10 @@ Schlüssel und Werte zusammen dürfen `grenzen.speicherJeModulBytes` Bytes nicht
 `jhmod.speicher_schreiben` mit `-6` und ändert nichts. Der Host sichert nach jedem Schreiben; meldet er einen
 Fehler, bleibt der alte Stand und das Modul bekommt `-3`.
 
+`-3` heißt auch: die Datei ist da, aber nicht lesbar, beschädigt oder größer als die Grenze (der Host ersetzt sie dann
+nie), oder ein anderer Lauf desselben Moduls (Hauptfenster, Handy) hat diesen Schlüssel inzwischen geändert. Im zweiten
+Fall liest das Modul den Schlüssel neu und schreibt dann. Behandle `-3` beim Lesen nie wie „nicht vorhanden“.
+
 | Code | Name im SDK | Bedeutung |
 |---|---|---|
 | `-5` | `speicher::code::NICHT_GEFUNDEN` | Schlüssel nicht vorhanden (`lesen` gibt `None`) |
@@ -179,3 +252,12 @@ Fehler, bleibt der alte Stand und das Modul bekommt `-3`.
 Außerdem gelten `-1` bis `-4` aus der Tabelle der Rufcodes. Ein Modul für ABI 3 darf die Speicher-Importe nicht
 benutzen; der Host lehnt es dann beim Laden ab. Jeder Zugriff darf mit dem Host sprechen, zählt aber nicht gegen
 `rufeJeEreignis`.
+
+## Mehrere Profile (Konten) eines Moduls
+
+Ein Modul mit der Fähigkeit `cdp` hält je Konto (Instanz) ein eigenes Browserprofil: `profil::Sitzung::fuer(konto)`.
+Das ist reine SDK-Logik über dem Speicher; der Draht ändert sich nicht. Die Ablage heißt `jhmod.profil.<konto>`,
+`Sitzung::neu()` bleibt das Vorgabe-Konto mit `jhmod.profil`. Zusätzlich trägt `jhmod.profil-von.<profil>` das Konto
+ein, dem ein Profil gehört: ein Profil gehört höchstens einem Konto, und eine Sitzung nimmt nie ein Profil, das ein
+anderes Konto hält. Jeder `cdp_senden`-Ruf geht mit der Sitzungskennung des eigenen Profils. Wie viele Profile ein
+Modul anlegen darf, steht in `profile.hoechstens` im Manifest; darüber weist der Host das Anlegen ab.

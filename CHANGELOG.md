@@ -10,6 +10,33 @@ Nebenversion (5.5.0). Das Merkmal `moduldaten` ändert nichts am Draht; ohne es 
 
 ### Neu
 
+- Ansicht 11: **Baukasten** – Oberflächen wie eine Web-Anwendung. Rahmen an der Wurzel (`kopf` mit Pfad und
+  Hauptaktionen, `navigation` als Reiter oder Seitenleiste, `werkzeuge`, `meldungen`, die von selbst verschwinden),
+  Dialog mit `ton`, `schliessen`, `breite`; neue Arten `spalten`, `raster`, `teiler`, `karte`, `trenner`, `tabelle`
+  (Sortieren, Auswahl, Aktionen je Zeile und für die Auswahl), `liste` (Auswahl, Öffnen, Umordnen), `leer`,
+  `fortschritt`, `schritte`, `avatar`, `knopfgruppe`; am Knopf `symbol`, `nur_symbol`, `kuerzel`, `laedt`, `grund`,
+  `gewaehlt`, `menue`, an der Marke `symbol`. Neue Ereignisse `sortiert`, `auswahl`, `zeile`, `geordnet`. Modul
+  `jhmod_modul::baukasten` mit `Oberflaeche` (geliefert aus der neuen Trait-Methode `Modul::oberflaeche()`, Vorgabe
+  `None`; `Oberflaeche::aus_ansicht`), `Kopf`, `Navigation`, `Meldung`, `Dialog`, `Tabelle`, `Liste`, `Karte`,
+  `Aktion` (über `AlsAktion` an jedem `Knopf`), `Baukastenereignis`, `FASSUNG_BAUKASTEN`, `ZEICHEN`, `host_kann`,
+  `kuerzel_gueltig`, `fassung`. `Ansicht::wert()` schreibt 11, sobald etwas davon vorkommt. **Älterer Host:** erst
+  nach `schirm` mit `ansicht` ≥ 11. Vertrag: `ansicht` 11, `wurzel`, `dialog`, `elemente`, `nurAbFassung`,
+  `nurAbFassungFelder`, `idWahlfrei`, `kopf`, `pfadGlied`, `navigation`, `navigationArten`, `navigationPunkt`,
+  `meldung`, `tabellenSpalte`, `tabellenZeile`, `zelle`, `sortierung`, `listenPosten`, `schritt`, `baukastenWahl`,
+  `baukastenBereiche`, `kuerzelMuster`, `symbole`, `baukastenEreignisse`. `werkzeuge/wasm-pruefen.mjs` prüft alles
+  davon. Jihad zeichnet es ab der nächsten Fassung des Browsers und setzt es am Handy in bekannte Arten um.
+- `ansicht::Klappen`: Auf- und Zuklappen aller Gruppen an einer Stelle. `knopf(&ansicht, id)` vor dem eigenen
+  Knopf-Verteiler klappt eine Gruppe um, deren Titel geklickt wurde, `anwenden(&mut ansicht)` am Ende der Ansicht
+  setzt `zu`, `vergessen(id)` stellt die Vorgabe der Seite wieder her. Ohne das tut der Titel einer Gruppe mit festem `zu` nichts, oder er landet als unbekannter Knopf beim
+  Modul.
+- Ansicht 10: Feld `bild` an `video` und `buehne` – wie der Host das Bild sofort zeigt, ohne dass ein Werkzeug rechnet.
+  Zahlen in festen Bereichen (`helligkeit`, `kontrast`, `saettigung`, `farbtemperatur`, `unschaerfe`, `graustufen`,
+  `negativ`, `vignette`), dazu am Video `spiegeln` und ein `ausschnitt` mit Schlüsseln (`t_ms`, `x`, `y`, `b`, `h`).
+  Bauer `medien::bild()`, `Video::bild()`, `Buehne::bild()`, `medien::FASSUNG_BILD`, `medien::BILD_BEREICHE`; neues
+  öffentliches Feld `bild` an `Video` und `Buehne`. **Älterer Host:** erst nach `schirm` mit `ansicht` ≥ 10 nennen.
+  Vertrag: `ansicht` 10, `elemente.video`/`elemente.buehne`, `nurAbFassungFelder`, `medienBild`, `medienBildBereiche`,
+  `medienBildNurVideo`, `ausschnitt`. `werkzeuge/wasm-pruefen.mjs` prüft das Feld. Jihad nimmt es ab der nächsten
+  Fassung des Browsers an.
 - Ortszeit: Der Host setzt neben `zeitMs` auch `versatzMin` (Ortszeit minus UTC in Minuten, mit Sommerzeit; `vertrag.json` `ereignisUhr.versatz`). `uhr::versatz_min()`, `uhr::versatz_bekannt()`, `uhr::ort_ms()`, `uhr::ort() -> Option<Ortszeit>` und `uhr::zerlegen(ms)`. Ein Host ohne Versatz liefert `None`, dann gilt UTC. Jihad liefert ihn im Modul-Läufer und im Browser ab der nächsten Fassung.
 - `takt`: Arbeit über den Tag verteilen. `Regeln` aus einer Datendatei (`seitenJeTag`, `abstandSekunden`, `zufallSekunden`, `stundeVon`/`stundeBis` in Ortszeit, `pauseNachSeiten`, `pauseMinuten`, `nachHaltFaktor`, `wiederAnlaufMinuten`), `Takt` im Speicher des Moduls mit `bereit`/`bereit_jetzt`, `gezaehlt`, `halten`, `weiter`, `Warten::satz()`, `uhr_kurz()` und `streuung()`. Aus dem Modul ranking herausgelöst.
 - `werkzeuge/schnittstelle-cli.mjs beispiele <ordner> <antworten.json> [--schreiben]`: setzt die Beispiele der Schnittstellen aus echten Antworten eines Tests; geschrieben wird nur, wenn danach alles passt.

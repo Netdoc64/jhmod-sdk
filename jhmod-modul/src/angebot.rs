@@ -55,15 +55,15 @@ pub fn __ereignis<M: crate::Modul>(modul: &mut M, ereignis: Value) -> Vec<u8> {
     crate::uhr::__setzen(&ereignis);
     ANTWORT.with(|a| *a.borrow_mut() = None);
     modul.ereignis(crate::Ereignis::aus_json(ereignis));
-    let ansicht = modul.ansicht();
+    let ansicht = crate::baukasten::__wert(modul);
     RUFER.with(|r| *r.borrow_mut() = None);
     match ANTWORT.with(|a| a.borrow_mut().take()) {
         Some((werkzeug, wert)) => {
-            let mut v = ansicht.wert();
+            let mut v = ansicht;
             v["antwort"] = json!({ "werkzeug": werkzeug, "wert": wert });
             v.to_string().into_bytes()
         }
-        None => ansicht.json().into_bytes(),
+        None => ansicht.to_string().into_bytes(),
     }
 }
 

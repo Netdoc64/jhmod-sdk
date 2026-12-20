@@ -13,6 +13,13 @@
 //! Fassung 3 gibt es nur, wo ein Element dieses Moduls steht: [`fassung`] sagt
 //! 3, sobald eines vorkommt, sonst 1. Ein Modul ohne Medien laeuft so weiter auf
 //! jedem Host, der Fassung 1 kennt.
+//!
+//! Ab Fassung 10 ([`FASSUNG_BILD`]) tragen `video` und `buehne` optional das Feld
+//! `bild`: wie der Host das Bild sofort zeigt (Farbe, Unschaerfe, Graustufen,
+//! Negativ, Vignette, Spiegeln, beim Video ein Ausschnitt mit Schluesseln). Nur
+//! Zahlen in festen Bereichen ([`BILD_BEREICHE`]), nie Stilangaben als Text. Ein
+//! aelterer Host weist Fassung 10 ab: nenne `bild` erst, wenn das Ereignis
+//! `schirm` mindestens [`FASSUNG_BILD`] meldet.
 
 use serde_json::{json, Value};
 
@@ -21,6 +28,155 @@ pub const FASSUNG: u32 = 3;
 
 /// Die Arten, die erst ab [`FASSUNG`] gelten.
 pub const ARTEN: [&str; 5] = ["video", "zeitleiste", "buehne", "textliste", "bildwahl"];
+
+/// Ab dieser Fassung gibt es das Feld `bild` an `video` und `buehne`.
+pub const FASSUNG_BILD: u32 = 10;
+
+/// Zahlenfelder von [`Bild`] mit kleinstem und groesstem Wert (`medienBildBereiche` im Vertrag).
+/// Neutral sind `helligkeit` 0, `kontrast` 1, `saettigung` 1, `farbtemperatur` 6500 und alle uebrigen 0.
+pub const BILD_BEREICHE: [(&str, f64, f64); 8] = [
+    ("helligkeit", -1.0, 1.0),
+    ("kontrast", 0.0, 3.0),
+    ("saettigung", 0.0, 3.0),
+    ("farbtemperatur", 1000.0, 40000.0),
+    ("unschaerfe", 0.0, 0.1),
+    ("graustufen", 0.0, 1.0),
+    ("negativ", 0.0, 1.0),
+    ("vignette", 0.0, 1.0),
+];
+
+/// Ein Schluessel des Ausschnitts: zur Zeit `t_ms` (Zeit des Mediums) zeigt der Host nur den Kasten mit Mittelpunkt
+/// `x`/`y` und Groesse `b`/`h` (Anteile des Mediums). Zwischen zwei Schluesseln verschiebt er linear.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ausschnitt {
+    /// Zeit des Mediums in ms.
+    pub t_ms: u64,
+    /// Mittelpunkt waagrecht.
+    pub x: f64,
+    /// Mittelpunkt senkrecht.
+    pub y: f64,
+    /// Breite (groesser 0).
+    pub b: f64,
+    /// Hoehe (groesser 0).
+    pub h: f64,
+}
+
+/// Wie der Host das Bild eines `video` oder einer `buehne` zeigt (Feld `bild`, ab [`FASSUNG_BILD`]). Eine Vorschau,
+/// kein Render: der Host naehert an, was er schnell zeichnen kann. Leere Felder aendern nichts.
+///
+/// Reihenfolge im Host: Ausschnitt, Farbe (Helligkeit, Kontrast, Saettigung, dann Farbtemperatur), Unschaerfe,
+/// Graustufen, Negativ, Spiegeln, zuletzt die Vignette.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Bild {
+    werte: Vec<(&'static str, f64)>,
+    spiegeln: bool,
+    ausschnitt: Vec<Ausschnitt>,
+}
+
+/// Neues leeres Bild (aendert nichts).
+pub fn bild() -> Bild {
+    Bild::default()
+}
+
+impl Bild {
+    /// Setzt ein Zahlenfeld aus [`BILD_BEREICHE`], auf seinen Bereich beschnitten. Unbekannte Namen und Werte, die
+    /// keine Zahl sind, aendern nichts.
+    pub fn setzen(mut self, name: &str, x: f64) -> Self {
+        let Some(&(n, min, max)) = BILD_BEREICHE.iter().find(|(n, _, _)| *n == name) else { return self };
+        if !x.is_finite() {
+            return self;
+        }
+        self.werte.retain(|(k, _)| *k != n);
+        self.werte.push((n, x.clamp(min, max)));
+        self
+    }
+    /// Helligkeit, zum Bild addiert (-1 bis 1, neutral 0).
+    pub fn helligkeit(self, x: f64) -> Self {
+        self.setzen("helligkeit", x)
+    }
+    /// Kontrast um das mittlere Grau (0 bis 3, neutral 1).
+    pub fn kontrast(self, x: f64) -> Self {
+        self.setzen("kontrast", x)
+    }
+    /// Saettigung (0 bis 3, neutral 1; 0 ist grau).
+    pub fn saettigung(self, x: f64) -> Self {
+        self.setzen("saettigung", x)
+    }
+    /// Farbtemperatur in Kelvin (1000 bis 40000, neutral 6500; weniger ist waermer), Helligkeit bleibt.
+    pub fn farbtemperatur(self, kelvin: f64) -> Self {
+        self.setzen("farbtemperatur", kelvin)
+    }
+    /// Weichzeichnen: Staerke (Sigma) als Anteil der gezeigten Bildbreite (0 bis 0,1).
+    pub fn unschaerfe(self, x: f64) -> Self {
+        self.setzen("unschaerfe", x)
+    }
+    /// Graustufen (0 bis 1).
+    pub fn graustufen(self, x: f64) -> Self {
+        self.setzen("graustufen", x)
+    }
+    /// Negativ (0 bis 1).
+    pub fn negativ(self, x: f64) -> Self {
+        self.setzen("negativ", x)
+    }
+    /// Abgedunkelte Raender (0 bis 1).
+    pub fn vignette(self, x: f64) -> Self {
+        self.setzen("vignette", x)
+    }
+    /// Waagrecht spiegeln. Nur am `video`; an der `buehne` laesst der Bauer es weg, die Kaesten gelten dort im
+    /// ungespiegelten Medium.
+    pub fn spiegeln(mut self, ja: bool) -> Self {
+        self.spiegeln = ja;
+        self
+    }
+    /// Einen Schluessel des Ausschnitts setzen (nur am `video`). Lagen werden auf 0 bis 1 beschnitten, Groessen auf
+    /// mehr als 0 bis 1; ein Schluessel zur selben Zeit ersetzt den alten. Die Schluessel stehen nach der Zeit.
+    pub fn ausschnitt(mut self, t_ms: u64, x: f64, y: f64, b: f64, h: f64) -> Self {
+        let anteil = |v: f64, min: f64| if v.is_finite() { v.clamp(min, 1.0) } else { 0.5 };
+        let k = Ausschnitt { t_ms, x: anteil(x, 0.0), y: anteil(y, 0.0), b: anteil(b, 0.001), h: anteil(h, 0.001) };
+        self.ausschnitt.retain(|a| a.t_ms != t_ms);
+        self.ausschnitt.push(k);
+        self.ausschnitt.sort_by_key(|a| a.t_ms);
+        self
+    }
+    /// Die Schluessel des Ausschnitts.
+    pub fn ausschnitte(&self) -> &[Ausschnitt] {
+        &self.ausschnitt
+    }
+    /// Wert eines Zahlenfelds, wenn gesetzt.
+    pub fn zahl(&self, name: &str) -> Option<f64> {
+        self.werte.iter().find(|(k, _)| *k == name).map(|(_, v)| *v)
+    }
+    /// Nichts gesetzt: dann bleibt das Feld weg.
+    pub fn leer(&self) -> bool {
+        self.werte.is_empty() && !self.spiegeln && self.ausschnitt.is_empty()
+    }
+    /// Ohne Ausschnitt und Spiegeln, wie an der `buehne`.
+    pub fn ohne_lage(mut self) -> Self {
+        self.spiegeln = false;
+        self.ausschnitt.clear();
+        self
+    }
+    /// Das Bild als JSON. `ausschnitt` hoechstens `listeMax` Schluessel (`grenzen.ansicht` im Vertrag): darueber
+    /// weist der Host ab, der Aufrufer duennt vorher aus.
+    pub fn wert(&self) -> Value {
+        let mut v = serde_json::Map::new();
+        for (k, x) in &self.werte {
+            v.insert((*k).to_string(), json!(x));
+        }
+        if self.spiegeln {
+            v.insert("spiegeln".into(), json!(true));
+        }
+        if !self.ausschnitt.is_empty() {
+            let a: Vec<Value> = self
+                .ausschnitt
+                .iter()
+                .map(|a| json!({ "t_ms": a.t_ms, "x": a.x, "y": a.y, "b": a.b, "h": a.h }))
+                .collect();
+            v.insert("ausschnitt".into(), Value::Array(a));
+        }
+        Value::Object(v)
+    }
+}
 
 /// Zeichen eines Handles: Buchstaben, Ziffern, `.`, `_`, `-`; vorn ein Buchstabe
 /// oder eine Ziffer, kein `..`, hoechstens `idMax` Zeichen. Der Host prueft das
@@ -54,11 +210,13 @@ pub struct Video {
     pub bis_ms: u64,
     /// Markierung `(in_ms, out_ms)`, `in_ms <= out_ms`.
     pub markierung: Option<(u64, u64)>,
+    /// Wie das Bild aussieht (ab [`FASSUNG_BILD`]); `None` oder leer: wie das Medium.
+    pub bild: Option<Bild>,
 }
 
 /// Neues Video ueber den Bereich `von_ms..bis_ms`, Abspielkopf am Anfang.
 pub fn video(id: impl Into<String>, medien: impl Into<String>, von_ms: u64, bis_ms: u64) -> Video {
-    Video { id: id.into(), medien: medien.into(), position_ms: von_ms, von_ms, bis_ms, markierung: None }
+    Video { id: id.into(), medien: medien.into(), position_ms: von_ms, von_ms, bis_ms, markierung: None, bild: None }
 }
 
 impl Video {
@@ -72,12 +230,21 @@ impl Video {
         self.markierung = Some((in_ms, out_ms));
         self
     }
+    /// Aussehen des Bilds setzen (**ab [`FASSUNG_BILD`]**: erst nennen, wenn `schirm` mindestens diese Fassung
+    /// meldet). Ein leeres Bild laesst das Feld weg.
+    pub fn bild(mut self, b: Bild) -> Self {
+        self.bild = (!b.leer()).then_some(b);
+        self
+    }
     /// Das Video als JSON-Element.
     pub fn wert(&self) -> Value {
         let mut v = json!({ "art": "video", "id": self.id, "medien": self.medien, "position_ms": self.position_ms,
                             "von_ms": self.von_ms, "bis_ms": self.bis_ms });
         if let Some((i, o)) = self.markierung {
             v["markierung"] = json!({ "in_ms": i, "out_ms": o });
+        }
+        if let Some(b) = self.bild.as_ref().filter(|b| !b.leer()) {
+            v["bild"] = b.wert();
         }
         v
     }
@@ -280,6 +447,8 @@ pub struct Buehne {
     pub seitenverhaeltnis: String,
     /// Die Kaesten (hoechstens `listeMax`).
     pub kaesten: Vec<Kasten>,
+    /// Wie das Bild aussieht (ab [`FASSUNG_BILD`]), ohne Ausschnitt und Spiegeln.
+    pub bild: Option<Bild>,
 }
 
 /// Neue Buehne ohne Kaesten.
@@ -290,6 +459,7 @@ pub fn buehne(id: impl Into<String>, medien: impl Into<String>, seitenverhaeltni
         position_ms: 0,
         seitenverhaeltnis: seitenverhaeltnis.into(),
         kaesten: Vec::new(),
+        bild: None,
     }
 }
 
@@ -304,11 +474,22 @@ impl Buehne {
         self.kaesten.push(k);
         self
     }
+    /// Aussehen des Bilds setzen (**ab [`FASSUNG_BILD`]**). Ausschnitt und Spiegeln fallen weg: die Kaesten gelten
+    /// im ganzen, ungespiegelten Medium.
+    pub fn bild(mut self, b: Bild) -> Self {
+        let b = b.ohne_lage();
+        self.bild = (!b.leer()).then_some(b);
+        self
+    }
     /// Die Buehne als JSON-Element.
     pub fn wert(&self) -> Value {
         let k: Vec<Value> = self.kaesten.iter().map(Kasten::wert).collect();
-        json!({ "art": "buehne", "id": self.id, "medien": self.medien, "position_ms": self.position_ms,
-                "seitenverhaeltnis": self.seitenverhaeltnis, "kaesten": k })
+        let mut v = json!({ "art": "buehne", "id": self.id, "medien": self.medien, "position_ms": self.position_ms,
+                "seitenverhaeltnis": self.seitenverhaeltnis, "kaesten": k });
+        if let Some(b) = self.bild.as_ref().filter(|b| !b.leer()) {
+            v["bild"] = b.wert();
+        }
+        v
     }
 }
 
@@ -514,20 +695,20 @@ impl Medienereignis {
     }
 }
 
-/// [`FASSUNG`], wenn irgendwo ein Element aus [`ARTEN`] steht, sonst 1.
+/// [`FASSUNG_BILD`], wenn ein `video` oder eine `buehne` das Feld `bild` traegt, [`FASSUNG`], wenn irgendwo ein
+/// Element aus [`ARTEN`] steht, sonst 1.
 pub fn fassung(v: &Value) -> u32 {
-    fn hat(v: &Value) -> bool {
-        match v {
-            Value::Object(o) => {
-                o.get("art").and_then(Value::as_str).is_some_and(|a| ARTEN.contains(&a)) || o.values().any(hat)
-            }
-            Value::Array(a) => a.iter().any(hat),
-            _ => false,
+    match v {
+        Value::Object(o) => {
+            let art = o.get("art").and_then(Value::as_str);
+            let eigen = match art {
+                Some("video" | "buehne") if o.contains_key("bild") => FASSUNG_BILD,
+                Some(a) if ARTEN.contains(&a) => FASSUNG,
+                _ => 1,
+            };
+            o.values().map(fassung).fold(eigen, u32::max)
         }
-    }
-    if hat(v) {
-        FASSUNG
-    } else {
-        1
+        Value::Array(a) => a.iter().map(fassung).max().unwrap_or(1),
+        _ => 1,
     }
 }

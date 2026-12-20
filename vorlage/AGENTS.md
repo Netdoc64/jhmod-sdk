@@ -220,9 +220,9 @@ nur Arten der Fassung 1 vorkommen.
 | Element | Felder | Ab Fassung | Bauer |
 |---|---|---|---|
 | `text` | `text`, `ton` | 1 | `text(t, ton)` |
-| `marke` | `text`, `ton` | 1 | `marke(t, ton)` |
+| `marke` | `text`, `ton`, `symbol` | 1 | `marke(t, ton)`; mit Zeichen `baukasten::abzeichen(t, ton, zeichen)`, `symbol` erst ab `ansicht` ≥ 11 |
 | `hinweis` | `text`, `ton`, `knopf` | 1 | `hinweis(t, ton, Option<&Knopf>)` |
-| `knopf` | `id`, `text`, `stil`, `aus`, `hilfe`, `nachfrage` | 1 | `knopf(id, text)` |
+| `knopf` | `id`, `text`, `stil`, `aus`, `hilfe`, `nachfrage`, `symbol`, `nur_symbol`, `kuerzel`, `laedt`, `grund`, `gewaehlt`, `menue` | 1 | `knopf(id, text)`; die Felder ab `symbol` erst ab `ansicht` ≥ 11 über `baukasten::AlsAktion` (`.symbol(..)`, `.nur_symbol(..)`, `.kuerzel(..)`, `.laedt(..)`, `.aus_weil(..)`, `.gewaehlt(..)`, `.menue(..)`) |
 | `gruppe` | `id`, `titel`, `zu`, `info`, `knoepfe`, `kinder` | 1 | `gruppe(id, titel, zu, info, &knoepfe, kinder)` |
 | `kachel` | `id`, `titel`, `untertitel`, `marken`, `fakten`, `knoepfe` | 1 | `Kachel { .. }.wert()` |
 | `suche` | `id`, `wert`, `platzhalter` | 1 | `suche(id, wert, platzhalter)` |
@@ -230,15 +230,27 @@ nur Arten der Fassung 1 vorkommen.
 | `schalter` | `id`, `text`, `wert` | 1 | `schalter(id, text, wert)` |
 | `formular` | `id`, `felder`, `knoepfe` | 1 | `formular(id, &[feld(..)], &[knopf(..)])` |
 | `graph` | `id`, `knoten`, `kanten` | 2 | `graph::graph(..)` |
-| `video` | `id`, `medien`, `position_ms`, `von_ms`, `bis_ms`, `markierung` | 3 | `medien::video(..)` |
+| `video` | `id`, `medien`, `position_ms`, `von_ms`, `bis_ms`, `markierung`, `bild` | 3 | `medien::video(..)`; `bild` (`.bild(medien::bild()..)`, Aussehen des Bilds) erst ab `ansicht` ≥ 10 |
 | `zeitleiste` | `id`, `dauer_ms`, `position_ms`, `wellenform`, `spuren` | 3 | `medien::zeitleiste(..)` |
-| `buehne` | `id`, `medien`, `position_ms`, `seitenverhaeltnis`, `kaesten` | 3 | `medien::buehne(..)` |
+| `buehne` | `id`, `medien`, `position_ms`, `seitenverhaeltnis`, `kaesten`, `bild` | 3 | `medien::buehne(..)`; `bild` ohne Ausschnitt und Spiegeln erst ab `ansicht` ≥ 10 |
 | `textliste` | `id`, `eintraege` | 3 | `medien::textliste(..)` |
 | `bildwahl` | `id`, `objekte` | 3 | `medien::bildwahl(..)` |
 | `rahmen` | `id`, `seite`, `titel` | 4 | `rahmen::rahmen(..)` |
 | `bild` | `id`, `quelle`, `alt`, `klickbar` | 5 | `bild::bild(..)`, `bild::bild_klickbar(..)` |
 | `werkbank` | `id`, `knoten`, `kanten`, `gewaehlt`, `palette`, `seitentitel`, `seite`, `beschreiben` | 6 | `werkbank::Werkbank { .. }.wert()`, erst nach Ereignis `schirm` mit `ansicht` ≥ 6; `beschreiben`, `nummer`, `kennungen`, `kennung`, `entwurf` erst ab 7 |
 | `figur` | `id`, `figur`, `werte`, `stimmung`, `geste`, `alt` | 8 | `figur::figur(id, alt).stimmung(..).wert()`, erst nach Ereignis `schirm` mit `ansicht` ≥ 8; der Host zeichnet und bewegt die Figur, das Modul bekommt nur `figurstand`. `werte` (angepasste Figur als Daten, `.werte(..)`) erst ab `ansicht` ≥ 9 (`figur::FASSUNG_WERTE`), nie zusammen mit `figur` |
+| `spalten` | `kinder`, `gewichte`, `ausrichtung` | 11 | `baukasten::spalten(kinder)`, `baukasten::spalten_gewichtet(..)` |
+| `raster` | `kinder`, `breite` | 11 | `baukasten::raster(breite, kinder)` |
+| `teiler` | `id`, `richtung`, `anteil`, `kinder` | 11 | `baukasten::teiler(id, richtung, anteil, erster, zweiter)` |
+| `karte` | `id`, `titel`, `untertitel`, `symbol`, `abzeichen`, `aktionen`, `kinder`, `ton` | 11 | `baukasten::karte(titel)..wert()` |
+| `trenner` | `text` | 11 | `baukasten::trenner(text)` |
+| `tabelle` | `id`, `spalten`, `zeilen`, `sortierung`, `auswahl`, `gewaehlt`, `massen`, `leer`, `oeffnen`, `dicht` | 11 | `baukasten::tabelle(id).spalte(..).zeile(..).wert()` |
+| `liste` | `id`, `posten`, `auswahl`, `gewaehlt`, `ordnen`, `oeffnen`, `leer` | 11 | `baukasten::liste(id).posten(..).wert()` |
+| `leer` | `symbol`, `titel`, `text`, `knopf` | 11 | `baukasten::leer(zeichen, titel, text, knopf)` |
+| `fortschritt` | `id`, `wert`, `text`, `ton` | 11 | `baukasten::fortschritt(Some(0.4), text, ton)` |
+| `schritte` | `id`, `schritte` | 11 | `baukasten::schritte(&[(text, Stand::Fertig)])` |
+| `avatar` | `name`, `bild`, `ton`, `groesse` | 11 | `baukasten::avatar(name, bild)` |
+| `knopfgruppe` | `knoepfe`, `verbunden` | 11 | `baukasten::knopfgruppe(aktionen, verbunden)` |
 
 **Ältere Hosts.** Kennt der Host die Fassung einer Ansicht nicht, weist er die **ganze** Ansicht ab; der Mensch sieht
 eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
@@ -251,7 +263,31 @@ eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
 - `figur` (Fassung 8) zeigst du erst, wenn `werkbank::schirm(&e)` mindestens `figur::FASSUNG` nennt. Höchstens eine je
   Ansicht. Das Modul muss ohne Figur genauso nutzbar sein. Eine angepasste Figur (`.werte()`, Fassung 9) nennst du
   erst ab `figur::FASSUNG_WERTE`; vorher zeigst du die Figur ohne das Feld.
-- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf der Fassung, die du zeigst (6, 7, 8 oder 9).
+- Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf der Fassung, die du zeigst (6, 7, 8, 9 oder 10).
+- Das Aussehen eines Videos (`medien::bild()` an `video` oder `buehne`: Farbe, Unschärfe, Vignette, Ausschnitt) gibt es ab `ansicht` ≥ 10 (`medien::FASSUNG_BILD`); vorher dasselbe Video ohne `bild`.
+- Den **Baukasten** (Fassung 11) zeigst du erst, wenn `baukasten::host_kann(schirm)` ja sagt; vorher die einfache
+  Ansicht mit `gruppe`, `kachel` und `hinweis`. Beide Wege sollen dasselbe können.
+
+**Baukasten (Fassung 11): eine Oberfläche wie eine Web-Anwendung.** Liefere sie aus `fn oberflaeche(&self) ->
+Option<baukasten::Oberflaeche>` im `impl Modul` (`Some` gilt statt `ansicht()`, `None` vor `schirm` ≥ 11);
+`Oberflaeche::aus_ansicht(a)` übernimmt eine bestehende Ansicht. `baukasten::Oberflaeche` statt `Ansicht`:
+`kopf` (Titel, Pfad, Hauptaktionen, `baukasten::kopf(..)`), `navigation` (`Navigation::reiter(gewaehlt)` oder
+`Navigation::seitenleiste(..)` mit `punkt(id, text)`; ein Klick meldet `knopf` mit der id des Punkts), `werkzeuge`
+(Elemente über dem Inhalt), `inhalt`, `meldungen` (`meldung(id, text, ton)`: verschwinden von selbst, `fehler`, mit
+Knopf oder `.bleibt()` bleiben stehen; eine neue Meldung braucht eine neue id) und `dialog` (`dialog(titel)
+.gefahr().schliessen(id)`: Esc, × und Klick daneben melden `knopf` mit dieser id). Für Meldungen nimmst du keine
+`hinweis`-Stapel mehr, für Gefährliches einen Dialog oder `.gefahr(nachfrage)`, für leere Listen `leer` mit dem
+nächsten Schritt.
+
+- Aussehen, Abstände, Dichte, hell und dunkel, schmale Schirme, Tastatur und Vorleser macht der Host aus dem Design;
+  das Modul nennt nur, was wo steht. Kein Knopf ohne Antwort: ist er aus, sag mit `.aus_weil(grund)` warum.
+- Zeichen nur aus `baukasten::ZEICHEN`; Kürzel wie `Strg+S`, `Entf`, `F2` (`baukasten::kuerzel_gueltig`), jedes
+  höchstens einmal je Ansicht. Ein Menü (`.menue(..)`) hat kein Menü darin.
+- `tabelle` und `liste`: ids der Zeilen und Posten gelten nur im Element, ids ihrer Aktionen in der ganzen Ansicht
+  (etwa `loeschen:<zeile>`). Jede Zeile hat so viele Zellen wie Spalten. Der Host sortiert und wählt sofort und
+  meldet es (`baukasten::Baukastenereignis::aus(&e)`): `sortiert`, `auswahl` (alle gewählten), `zeile` (öffnen per
+  Doppelklick oder Eingabe, nur mit `.oeffnen()`), `geordnet` (neue Reihenfolge einer Liste mit `.ordnen()`). Merk
+  dir Sortierung und Auswahl im Zustand und gib sie in der nächsten Ansicht zurück.
 
 Ein Dialog: `a.dialog = Some(dialog(titel, inhalt, &knoepfe))`. Ein Formularfeld: `feld(id, name, Feldtyp::Text, json!(""))`,
 danach `.pflicht`, `.fehler`, `.hilfe`, `.optionen` setzen.

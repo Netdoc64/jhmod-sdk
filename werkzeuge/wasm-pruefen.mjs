@@ -17,11 +17,16 @@ export const vertrag = JSON.parse(readFileSync(new URL('../jhmod-modul/vertrag.j
 const LINKER_GLOBALS = ['__data_end', '__heap_base'];
 
 // Felder, die eine Art erst ab einer hoeheren Fassung hat (nurAbFassungFelder): an der
-// Werkbank selbst, an ihren Knoten und an ihren Kanten, an der Figur.
+// Werkbank selbst, an ihren Knoten und an ihren Kanten, an Figur, Video, Buehne (bild), Knopf und Marke (Baukasten),
+// an der Wurzel (Rahmen) und an ihrem Dialog.
+const hoechste = (o, felder) => Math.max(0, ...Object.entries(felder ?? {}).filter(([f]) => f in o).map(([, n]) => n));
 function felderFassung(v) {
   const ab = vertrag.nurAbFassungFelder;
-  const hoechste = (o, felder) => Math.max(0, ...Object.entries(felder ?? {}).filter(([f]) => f in o).map(([, n]) => n));
-  if (v.art === 'figur') return hoechste(v, ab.figur);
+  if (typeof v.ansicht === 'number' && !('art' in v)) {
+    const d = v.dialog && typeof v.dialog === 'object' ? hoechste(v.dialog, ab.dialog) : 0;
+    return Math.max(hoechste(v, ab.wurzel), d);
+  }
+  if (['figur', 'video', 'buehne', 'knopf', 'marke'].includes(v.art)) return hoechste(v, ab[v.art]);
   if (v.art !== 'werkbank') return 0;
   return Math.max(hoechste(v, ab.werkbank), ...(v.knoten ?? []).map(k => hoechste(k, ab.werkbankKnoten)),
     ...(v.kanten ?? []).map(k => hoechste(k, ab.werkbankKante)));
@@ -33,7 +38,7 @@ export function benoetigteFassung(wert) {
   const gehe = v => {
     if (Array.isArray(v)) v.forEach(gehe);
     else if (v && typeof v === 'object') {
-      soll = Math.max(soll, vertrag.nurAbFassung[v.art] ?? 0, felderFassung(v));
+      soll = Math.max(soll, (typeof v.art === 'string' && vertrag.nurAbFassung[v.art]) || 0, felderFassung(v));
       Object.values(v).forEach(gehe);
     }
   };
@@ -75,8 +80,13 @@ export function modulPruefen(modul, { abi = null, faehigkeiten = null } = {}) {
 
 // Welche Liste von Unterobjekten unter welchem Feld steht (Feldnamen aus dem Vertrag).
 const UNTER = { fakten: 'fakt', optionen: 'option', spuren: 'spur', abschnitte: 'abschnitt', eintraege: 'eintrag',
-  objekte: 'objekt', kaesten: 'kasten', palette: 'werkbankSorte' };
-const ELEMENTLISTEN = ['kinder', 'inhalt', 'leiste'];
+  objekte: 'objekt', kaesten: 'kasten', palette: 'werkbankSorte',
+  // Ansicht 11 (Baukasten): Spalten und Zeilen der Tabelle, Zellen einer Zeile, Posten der Liste, Schritte.
+  spalten: 'tabellenSpalte', zeilen: 'tabellenZeile', zellen: 'zelle', posten: 'listenPosten', schritte: 'schritt' };
+// Unterlisten, deren ids nur in ihrem Element eindeutig sind.
+const LOKALE_IDS = ['spalten', 'zeilen', 'posten'];
+const ELEMENTLISTEN = ['kinder', 'inhalt', 'leiste', 'abzeichen'];
+const KNOPFLISTEN = ['knoepfe', 'aktionen', 'massen', 'menue'];
 
 /**
  * Prueft den Aufbau einer Ansicht gegen den Vertrag: Wurzel, Arten und ihre Felder, Toene, Stile,
@@ -116,20 +126,50 @@ export function ansichtPruefen(ansicht) {
     else if (Array.isArray(v)) v.forEach((x, i) => texte(x, `${pfad}[${i}]`));
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!(k === 'quelle' && typeof x === 'string') && !(k === 'werte' && v.art === 'figur')) texte(x, `${pfad}.${k}`);
   };
-  const unter = (o, art, pfad) => {
+  const bw = vertrag.baukastenWahl;
+  const zeichen = (v, pfad) => wahl(v, vertrag.symbole, pfad);
+  const unter = (o, art, pfad, tiefe = 1) => {
     for (const [feld, sorte] of Object.entries(UNTER)) {
       if (o[feld] === undefined) continue;
+      // `spalten` und `schritte` sind auch Arten: dort stehen Elemente bzw. nur in der Art schritte Schritte.
+      if (feld === 'spalten' && art !== 'tabelle') continue;
+      if (feld === 'schritte' && art !== 'schritte') continue;
+      const lokal = new Set();
       liste(o[feld], `${pfad}.${feld}`).forEach((x, i) => {
         const p = `${pfad}.${feld}[${i}]`;
         const u = objekt(x, p);
         if (!u) return;
         nur(u, vertrag[sorte], p);
+        if (LOKALE_IDS.includes(feld)) id(u.id, `${p}.id`, lokal);
+        if (feld === 'zeilen' || feld === 'posten') {
+          wahl(u.ton, vertrag.toene, `${p}.ton`);
+          zeichen(u.symbol, `${p}.symbol`);
+          for (const f of KNOPFLISTEN) liste(u[f], `${p}.${f}`).forEach((k, j) => element(k, `${p}.${f}[${j}]`, tiefe + 1, 'knopf'));
+          liste(u.abzeichen, `${p}.abzeichen`).forEach((k, j) => element(k, `${p}.abzeichen[${j}]`, tiefe + 1, 'marke'));
+          if (u.avatar !== undefined) element(u.avatar, `${p}.avatar`, tiefe + 1, 'avatar');
+          if (feld === 'zeilen') unter(u, 'zeile', p, tiefe);
+        }
+        if (feld === 'zellen') { wahl(u.ton, vertrag.toene, `${p}.ton`); zeichen(u.symbol, `${p}.symbol`); }
+        if (feld === 'spalten') { wahl(u.ausrichtung, bw.spaltenAusrichtung, `${p}.ausrichtung`); wahl(u.breite, bw.spaltenBreite, `${p}.breite`); }
+        if (feld === 'schritte') wahl(u.stand, bw.schrittStand, `${p}.stand`);
         if (sorte === 'kasten') wahl(u.art, vertrag.kastenArten, `${p}.art`);
         if (sorte === 'werkbankSorte') { wahl(u.symbol, vertrag.werkbankSymbole, `${p}.symbol`); wahl(u.farbe, vertrag.werkbankFarben, `${p}.farbe`); }
         if (feld === 'spuren') unter(u, 'spur', p);
       });
     }
     if (o.markierung !== undefined && objekt(o.markierung, `${pfad}.markierung`)) nur(o.markierung, vertrag.markierung, `${pfad}.markierung`);
+    // Ansicht 10: wie das Bild aussieht, nur Zahlen in festen Bereichen; Ausschnitt und Spiegeln nur am Video.
+    if ((art === 'video' || art === 'buehne') && o.bild !== undefined && objekt(o.bild, `${pfad}.bild`)) {
+      const b = o.bild;
+      nur(b, art === 'video' ? vertrag.medienBild : vertrag.medienBild.filter(f => !vertrag.medienBildNurVideo.includes(f)), `${pfad}.bild`);
+      for (const [f, [min, max]] of Object.entries(vertrag.medienBildBereiche)) {
+        if (b[f] !== undefined && !(typeof b[f] === 'number' && b[f] >= min && b[f] <= max)) melde(`${pfad}.bild.${f}`, `keine Zahl von ${min} bis ${max}`);
+      }
+      if (b.spiegeln !== undefined && typeof b.spiegeln !== 'boolean') melde(`${pfad}.bild.spiegeln`, 'kein Ja-Nein');
+      const a = liste(b.ausschnitt, `${pfad}.bild.ausschnitt`);
+      if (b.ausschnitt !== undefined && a.length === 0) melde(`${pfad}.bild.ausschnitt`, 'leer');
+      a.forEach((x, i) => { const p = `${pfad}.bild.ausschnitt[${i}]`; if (objekt(x, p)) nur(x, vertrag.ausschnitt, p); });
+    }
     const wb = art === 'werkbank';
     for (const [feld, sorte, max] of [['knoten', wb ? 'werkbankKnoten' : 'knoten', g.knotenMax], ['kanten', wb ? 'werkbankKante' : 'kante', g.kantenMax]]) {
       if (art !== 'graph' && !wb) continue;
@@ -153,8 +193,22 @@ export function ansichtPruefen(ansicht) {
     if (!felder) return melde(pfad, `unbekannte Art ${String(o.art).slice(0, 40)}`);
     if (nurArt && o.art !== nurArt) melde(pfad, `erwartet ${nurArt}, nicht ${o.art}`);
     nur(o, felder, pfad);
-    if (felder.includes('id')) id(o.id, `${pfad}.id`);
+    if (felder.includes('id') && !(o.id === undefined && (vertrag.idWahlfrei ?? []).includes(o.art))) id(o.id, `${pfad}.id`);
     wahl(o.ton, vertrag.toene, `${pfad}.ton`);
+    zeichen(o.symbol, `${pfad}.symbol`);
+    if (o.kuerzel !== undefined && !(typeof o.kuerzel === 'string' && new RegExp(vertrag.kuerzelMuster).test(o.kuerzel))) melde(`${pfad}.kuerzel`, 'kein Tastenkuerzel');
+    for (const [f, wl] of [['ausrichtung', bw.ausrichtung], ['richtung', bw.richtung], ['auswahl', bw.auswahl], ['groesse', bw.avatarGroesse]]) wahl(o[f], wl, `${pfad}.${f}`);
+    if (o.art === 'raster') wahl(o.breite, bw.rasterBreite, `${pfad}.breite`);
+    for (const [f, [min, max]] of Object.entries(vertrag.baukastenBereiche)) {
+      const werte = f === 'gewicht' ? (Array.isArray(o.gewichte) ? o.gewichte : []) : (o[f] === undefined || o.art === 'knopf' ? [] : [o[f]]);
+      for (const x of werte) if (!(typeof x === 'number' && x >= min && x <= max)) melde(`${pfad}.${f}`, `keine Zahl von ${min} bis ${max}`);
+    }
+    if (o.art === 'teiler' && !(Array.isArray(o.kinder) && o.kinder.length === 2)) melde(`${pfad}.kinder`, 'genau zwei Bereiche');
+    if (o.sortierung !== undefined && objekt(o.sortierung, `${pfad}.sortierung`)) {
+      nur(o.sortierung, vertrag.sortierung, `${pfad}.sortierung`);
+      wahl(o.sortierung.richtung, bw.sortierRichtung, `${pfad}.sortierung.richtung`);
+    }
+    if (o.leer !== undefined) element(o.leer, `${pfad}.leer`, tiefe + 1, 'leer');
     if (o.art === 'knopf') {
       wahl(o.stil, vertrag.stile, `${pfad}.stil`);
       if (o.stil === 'gefahr' && !(typeof o.nachfrage === 'string' && o.nachfrage)) melde(pfad, 'Stil gefahr braucht eine nachfrage');
@@ -164,7 +218,7 @@ export function ansichtPruefen(ansicht) {
       else if (!new RegExp(vertrag.bildQuelleMuster).test(o.quelle)) melde(`${pfad}.quelle`, 'keine Bildquelle (data:image/jpeg, png oder webp in Base64)');
     }
     if (o.knopf !== undefined) element(o.knopf, `${pfad}.knopf`, tiefe + 1, 'knopf');
-    liste(o.knoepfe, `${pfad}.knoepfe`).forEach((k, i) => element(k, `${pfad}.knoepfe[${i}]`, tiefe + 1, 'knopf'));
+    for (const f of KNOPFLISTEN) liste(o[f], `${pfad}.${f}`).forEach((k, i) => element(k, `${pfad}.${f}[${i}]`, tiefe + 1, 'knopf'));
     for (const f of ELEMENTLISTEN) liste(o[f], `${pfad}.${f}`).forEach((k, i) => element(k, `${pfad}.${f}[${i}]`, tiefe + 1));
     if (o.art === 'formular') {
       const lokal = new Set();
@@ -178,7 +232,7 @@ export function ansichtPruefen(ansicht) {
         liste(f.optionen, `${p}.optionen`).forEach((y, j) => { const op = objekt(y, `${p}.optionen[${j}]`); if (op) nur(op, vertrag.option, `${p}.optionen[${j}]`); });
       });
     }
-    unter(o, o.art, pfad);
+    unter(o, o.art, pfad, tiefe);
   };
 
   const w = objekt(ansicht, 'ansicht');
@@ -194,11 +248,46 @@ export function ansichtPruefen(ansicht) {
     }
   }
   if (typeof w.titel !== 'string') melde('ansicht.titel', 'kein Text');
-  for (const f of ['leiste', 'inhalt']) liste(w[f], `ansicht.${f}`).forEach((e, i) => element(e, `ansicht.${f}[${i}]`, 1));
+  for (const f of ['leiste', 'inhalt', 'werkzeuge']) liste(w[f], `ansicht.${f}`).forEach((e, i) => element(e, `ansicht.${f}[${i}]`, 1));
+  // Ansicht 11: der Rahmen (Kopf, Navigation, Meldungen).
+  if (w.kopf !== undefined && w.kopf !== null && objekt(w.kopf, 'ansicht.kopf')) {
+    nur(w.kopf, vertrag.kopf, 'ansicht.kopf');
+    liste(w.kopf.pfad, 'ansicht.kopf.pfad').forEach((x, i) => {
+      const p = `ansicht.kopf.pfad[${i}]`;
+      if (!objekt(x, p)) return;
+      nur(x, vertrag.pfadGlied, p);
+      if (x.id !== undefined) id(x.id, `${p}.id`);
+    });
+    liste(w.kopf.aktionen, 'ansicht.kopf.aktionen').forEach((e, i) => element(e, `ansicht.kopf.aktionen[${i}]`, 1, 'knopf'));
+    liste(w.kopf.abzeichen, 'ansicht.kopf.abzeichen').forEach((e, i) => element(e, `ansicht.kopf.abzeichen[${i}]`, 1, 'marke'));
+  }
+  if (w.navigation !== undefined && w.navigation !== null && objekt(w.navigation, 'ansicht.navigation')) {
+    nur(w.navigation, vertrag.navigation, 'ansicht.navigation');
+    wahl(w.navigation.art, vertrag.navigationArten, 'ansicht.navigation.art');
+    const punkte = liste(w.navigation.punkte, 'ansicht.navigation.punkte');
+    punkte.forEach((x, i) => {
+      const p = `ansicht.navigation.punkte[${i}]`;
+      if (!objekt(x, p)) return;
+      nur(x, vertrag.navigationPunkt, p);
+      id(x.id, `${p}.id`);
+      zeichen(x.symbol, `${p}.symbol`);
+    });
+    if (w.navigation.gewaehlt !== undefined && w.navigation.gewaehlt !== '' && !punkte.some(x => x?.id === w.navigation.gewaehlt)) melde('ansicht.navigation.gewaehlt', 'unbekannter Punkt');
+  }
+  liste(w.meldungen, 'ansicht.meldungen').forEach((x, i) => {
+    const p = `ansicht.meldungen[${i}]`;
+    if (!objekt(x, p)) return;
+    nur(x, vertrag.meldung, p);
+    id(x.id, `${p}.id`);
+    wahl(x.ton, vertrag.toene, `${p}.ton`);
+    if (x.knopf !== undefined) element(x.knopf, `${p}.knopf`, 2, 'knopf');
+  });
   if (w.dialog !== undefined && w.dialog !== null) {
     const d = objekt(w.dialog, 'ansicht.dialog');
     if (d) {
       nur(d, vertrag.dialog, 'ansicht.dialog');
+      wahl(d.ton, vertrag.baukastenWahl.dialogTon, 'ansicht.dialog.ton');
+      wahl(d.breite, vertrag.baukastenWahl.dialogBreite, 'ansicht.dialog.breite');
       liste(d.inhalt, 'ansicht.dialog.inhalt').forEach((e, i) => element(e, `ansicht.dialog.inhalt[${i}]`, 1));
       liste(d.knoepfe, 'ansicht.dialog.knoepfe').forEach((e, i) => element(e, `ansicht.dialog.knoepfe[${i}]`, 1, 'knopf'));
     }

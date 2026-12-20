@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 
 use jhmod_modul::ansicht::*;
+use jhmod_modul::baukasten::{self as bk, AlsAktion};
 use jhmod_modul::bild::{self, bild};
 use jhmod_modul::figur::{self, figur};
 use jhmod_modul::graph::{self, graph, knoten};
@@ -156,7 +157,7 @@ fn werkbank_beispiel() -> werkbank::Werkbank {
 /// Die Elemente der Ansicht v3, wie ein Video-Editor sie zeigt.
 fn medien_beispiel() -> Vec<Value> {
     vec![
-        video("vid", "proxy.mp4", 0, 39500).position(12000).markierung(0, 39500).wert(),
+        video("vid", "proxy.mp4", 0, 39500).position(12000).markierung(0, 39500).bild(bild_beispiel()).wert(),
         zeitleiste("zl", 39500)
             .position(12000)
             .wellenform("wellenform.png")
@@ -168,14 +169,32 @@ fn medien_beispiel() -> Vec<Value> {
             .position(12000)
             .kasten(kasten("rahmen", KastenArt::Rahmen, 0.42, 0.5, 0.316, 1.0).verschiebbar(true))
             .kasten(kasten("e1", KastenArt::Ebene, 0.5, 0.18, 0.35, 0.12).verschiebbar(true).vorschau("bib-0042.png"))
+            .bild(bild_beispiel())
             .wert(),
         textliste("tl", &[eintrag(10422, 120, "Mueller").geaendert(true), eintrag(10423, 510, "sagt")]),
         bildwahl("bw", &[objekt("bib-0042", "Herz").vorschau("bib-0042.png"), objekt("bib-0043", "Stern")]),
     ]
 }
 
+/// Ein Bild (Ansicht v10) mit jedem Feld des Vertrags.
+fn bild_beispiel() -> Bild {
+    medien::bild()
+        .helligkeit(0.05)
+        .kontrast(1.2)
+        .saettigung(1.3)
+        .farbtemperatur(5600.0)
+        .unschaerfe(0.004)
+        .graustufen(0.25)
+        .negativ(0.0)
+        .vignette(0.4)
+        .spiegeln(true)
+        .ausschnitt(0, 0.42, 0.5, 0.316, 1.0)
+        .ausschnitt(30000, 0.6, 0.5, 0.2, 0.632)
+}
+
 /// Sammelt alle Elemente (mit `art`) und Felder einer Ansicht. Kaesten tragen
-/// eine eigene `art` (rahmen, ebene) und sind keine Elemente.
+/// eine eigene `art` (rahmen, ebene) und sind keine Elemente, die Navigation
+/// (reiter, seitenleiste) ebenso.
 fn sammeln(v: &Value, elemente: &mut Vec<Value>, felder: &mut Vec<Value>) {
     match v {
         Value::Object(o) => {
@@ -186,7 +205,7 @@ fn sammeln(v: &Value, elemente: &mut Vec<Value>, felder: &mut Vec<Value>) {
                 felder.extend(fs.iter().cloned());
             }
             for (k, w) in o {
-                if k != "kaesten" {
+                if k != "kaesten" && k != "navigation" {
                     sammeln(w, elemente, felder);
                 }
             }
@@ -196,10 +215,141 @@ fn sammeln(v: &Value, elemente: &mut Vec<Value>, felder: &mut Vec<Value>) {
     }
 }
 
+/// Die Beispielansicht mit dem Rahmen der Fassung 11 (Kopf, Navigation, Werkzeuge, Meldungen, Dialog-Felder).
+fn beispiel_wert() -> Value {
+    let mut a = beispiel();
+    for e in baukasten_beispiel() {
+        a.inhalt.push(e);
+    }
+    let mut o = bk::Oberflaeche::neu("Beispiel");
+    o.kopf = Some(
+        bk::kopf("Beispiel")
+            .untertitel("Alles, was der Baukasten kann")
+            .pfad(Some("pfad:start"), "Start")
+            .pfad(None, "Beispiel")
+            .abzeichen(bk::abzeichen("neu", Ton::Info, "stern"))
+            .aktion(knopf("teilen", "Teilen").nur_symbol("teilen").kuerzel("Strg+T")),
+    );
+    o.navigation = Some(
+        bk::Navigation::reiter("reiter:start")
+            .punkt(bk::punkt("reiter:start", "Start").symbol("haus"))
+            .punkt(bk::punkt("reiter:mehr", "Mehr").zahl("3").hilfe("Weitere Teile"))
+            .punkt(bk::punkt("reiter:zu", "Gesperrt").aus_weil("Erst anmelden")),
+    );
+    o.werkzeuge.push(bk::knopfgruppe(
+        vec![
+            knopf("ansicht:liste", "Liste").nur_symbol("liste").gewaehlt(true),
+            knopf("ansicht:raster", "Raster").nur_symbol("raster").gewaehlt(false),
+        ],
+        true,
+    ));
+    o.meldungen.push(bk::meldung("m1", "Gespeichert.", Ton::Ok));
+    o.meldungen.push(
+        bk::meldung("m2", "Export fehlgeschlagen.", Ton::Fehler)
+            .bleibt()
+            .knopf(knopf("m2:nochmal", "Nochmal").symbol("aktualisieren")),
+    );
+    let rahmen = o.wert();
+    let mut v = a.wert();
+    for k in ["kopf", "navigation", "werkzeuge", "meldungen"] {
+        v[k] = rahmen[k].clone();
+    }
+    v["dialog"]["ton"] = json!("gefahr");
+    v["dialog"]["schliessen"] = json!("schliessen");
+    v["dialog"]["breite"] = json!("breit");
+    v
+}
+
+/// Jede Art des Baukastens (Ansicht v11).
+fn baukasten_beispiel() -> Vec<Value> {
+    let tabelle = bk::tabelle("clips")
+        .spalte(bk::spalte("name", "Name").sortierbar().weit().hilfe("Titel des Clips"))
+        .spalte(bk::spalte("dauer", "Dauer").sortierbar().rechts())
+        .spalte(bk::spalte("stand", "Stand").mitte().eng())
+        .zeile(
+            bk::zeile("c1")
+                .zelle(bk::zelle("Erster Clip").symbol("film"))
+                .zelle(bk::zelle("0:42").wert(42.0))
+                .zelle(bk::zelle("fertig").ton(Ton::Ok).marke())
+                .aktion(knopf("c1:oeffnen", "Öffnen").nur_symbol("stift"))
+                .aktion(knopf("c1:weg", "Löschen").nur_symbol("loeschen").gefahr("Clip löschen?")),
+        )
+        .zeile(
+            bk::zeile("c2").text("Zweiter").zelle(bk::zelle("1:10").wert(70.0)).text("offen").ton(Ton::Warnung).aus(),
+        )
+        .sortierung("dauer", bk::Sortierung::Ab)
+        .auswahl(bk::Auswahl::Viele, &["c1"])
+        .massenaktion(knopf("clips:export", "Exportieren").symbol("export"))
+        .leer(bk::leer("film", "Noch keine Clips", "Erst Kandidaten wählen.", None))
+        .oeffnen()
+        .dicht();
+    let liste = bk::liste("quellen")
+        .posten(
+            bk::posten("q1", "Talk")
+                .untertitel("1:02:00")
+                .avatar(bk::avatar("Anna Berg", None))
+                .abzeichen(marke("neu", Ton::Info))
+                .aktion(knopf("q1:weg", "Entfernen").nur_symbol("schliessen"))
+                .ton(Ton::Ok),
+        )
+        .posten(bk::posten("q2", "Podcast").symbol("mikrofon").aus())
+        .auswahl(bk::Auswahl::Eine, &["q1"])
+        .ordnen()
+        .oeffnen()
+        .leer(bk::leer(
+            "ordner",
+            "Keine Quellen",
+            "",
+            Some(knopf("q:neu", "Quelle hinzufügen").symbol("plus").haupt()),
+        ));
+    let karte = bk::karte("Projekt")
+        .id("karte1")
+        .untertitel("3 Clips")
+        .symbol("ordner")
+        .abzeichen(marke("aktiv", Ton::Ok))
+        .aktion(knopf("karte1:mehr", "Mehr").nur_symbol("mehr").menue(vec![
+            knopf("karte1:umbenennen", "Umbenennen").symbol("stift").aktion(),
+            knopf("karte1:weg", "Löschen").gefahr("Projekt löschen?").aktion(),
+        ]))
+        .kind(bk::fortschritt(Some(0.4), "Rendern 40 %", Ton::Info))
+        .kind(bk::fortschritt(None, "Lädt", Ton::Normal))
+        .ton(Ton::Info);
+    vec![
+        bk::spalten_gewichtet(vec![(2, tabelle.wert()), (1, karte.wert())], bk::Ausrichtung::Oben),
+        bk::raster(bk::Breite::Mittel, vec![bk::avatar("Ben", None), text("Kachel", Ton::Normal)]),
+        bk::teiler(
+            "teil",
+            bk::Richtung::Waagrecht,
+            0.3,
+            liste.wert(),
+            bk::schritte(&[
+                ("Quelle", bk::Stand::Fertig),
+                ("Kandidaten", bk::Stand::Aktiv),
+                ("Export", bk::Stand::Offen),
+                ("Upload", bk::Stand::Fehler),
+            ]),
+        ),
+        bk::trenner("Mehr"),
+        bk::leer(
+            "suche",
+            "Nichts gefunden",
+            "Anderen Suchbegriff versuchen.",
+            Some(knopf("suche:leeren", "Suche leeren").laedt(false)),
+        ),
+        bk::knopfgruppe(
+            vec![
+                knopf("speichern2", "Speichern").haupt().symbol("haken").kuerzel("Strg+S").laedt(true),
+                knopf("rendern", "Rendern").aus_weil("Erst einen Clip wählen."),
+            ],
+            false,
+        ),
+    ]
+}
+
 #[test]
 fn beispiel_wie_gespeichert() {
     let pfad = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/beispiel-ansicht.json");
-    let jetzt = serde_json::to_string_pretty(&beispiel().wert()).unwrap() + "\n";
+    let jetzt = serde_json::to_string_pretty(&beispiel_wert()).unwrap() + "\n";
     if std::env::var_os("JHMOD_BEISPIEL_NEU").is_some() {
         std::fs::write(pfad, &jetzt).unwrap();
     }
@@ -212,7 +362,7 @@ fn jede_art_im_beispiel_und_nur_bekannte_felder() {
     let v = vertrag();
     let mut elemente = Vec::new();
     let mut felder = Vec::new();
-    let a = beispiel().wert();
+    let a = beispiel_wert();
     sammeln(&a, &mut elemente, &mut felder);
 
     let erlaubt = v["elemente"].as_object().unwrap();
@@ -419,6 +569,85 @@ fn medien_fassung_drei_nur_mit_medien() {
 }
 
 #[test]
+fn medien_bild_wie_im_vertrag() {
+    let v = vertrag();
+    let e = medien_beispiel();
+    let felder = namen(&v["medienBild"]);
+    let b = &e[0]["bild"];
+    let gesetzt: Vec<String> = b.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(gesetzt.len(), felder.len(), "das Beispiel setzt jedes Feld");
+    for k in &gesetzt {
+        assert!(felder.contains(k), "bild.{k} nicht im Vertrag");
+    }
+    for a in b["ausschnitt"].as_array().unwrap() {
+        nur_vertrag(a, "ausschnitt");
+    }
+    // Bereiche wie im Vertrag; jedes Zahlenfeld steht dort, und dazu die beiden Felder nur fuer das Video.
+    let bereiche = v["medienBildBereiche"].as_object().unwrap();
+    assert_eq!(bereiche.len(), medien::BILD_BEREICHE.len());
+    for (n, min, max) in medien::BILD_BEREICHE {
+        let b: Vec<f64> = bereiche[n].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        assert_eq!(b, [min, max], "{n}");
+    }
+    let nur_video = namen(&v["medienBildNurVideo"]);
+    assert_eq!(bereiche.len() + nur_video.len(), felder.len());
+    // An der Buehne fallen Ausschnitt und Spiegeln weg.
+    let bu = e[2]["bild"].as_object().unwrap();
+    assert!(nur_video.iter().all(|k| !bu.contains_key(k)));
+    assert_eq!(bu.len(), bereiche.len());
+    for art in ["video", "buehne"] {
+        assert!(namen(&v["elemente"][art]).contains(&"bild".to_string()));
+        assert_eq!(v["nurAbFassungFelder"][art]["bild"], json!(medien::FASSUNG_BILD));
+    }
+}
+
+#[test]
+fn medien_bild_beschnitten_und_fassung_zehn() {
+    // Werte ausserhalb des Bereichs werden beschnitten, keine Zahl aendert nichts, unbekannte Namen auch nicht.
+    let b = medien::bild().helligkeit(5.0).kontrast(-1.0).unschaerfe(f64::NAN).setzen("css", 1.0);
+    assert_eq!(b.zahl("helligkeit"), Some(1.0));
+    assert_eq!(b.zahl("kontrast"), Some(0.0));
+    assert_eq!(b.zahl("unschaerfe"), None);
+    assert_eq!(b.wert(), json!({ "helligkeit": 1.0, "kontrast": 0.0 }));
+    // Schluessel nach der Zeit, gleiche Zeit ersetzt, Groesse nie 0.
+    let a = medien::bild()
+        .ausschnitt(500, 2.0, 0.5, 0.0, 1.0)
+        .ausschnitt(0, 0.5, 0.5, 0.3, 1.0)
+        .ausschnitt(500, 0.4, 0.5, 0.3, 1.0);
+    assert_eq!(a.ausschnitte().iter().map(|k| k.t_ms).collect::<Vec<_>>(), [0, 500]);
+    assert_eq!(a.ausschnitte()[1].x, 0.4);
+    assert!(medien::bild().ausschnitt(0, 0.5, 0.5, 0.0, -3.0).ausschnitte()[0].b > 0.0);
+    // Ohne Bild bleibt es Fassung 3, ein leeres Bild laesst das Feld weg.
+    let fassung = |e: Value| {
+        let mut x = Ansicht::neu("t");
+        x.inhalt.push(e);
+        x.wert()["ansicht"].clone()
+    };
+    assert_eq!(fassung(video("v", "a.mp4", 0, 1).wert()), json!(medien::FASSUNG));
+    let leer = video("v", "a.mp4", 0, 1).bild(medien::bild()).wert();
+    assert!(leer.get("bild").is_none());
+    assert_eq!(fassung(leer), json!(medien::FASSUNG));
+    assert_eq!(
+        fassung(video("v", "a.mp4", 0, 1).bild(medien::bild().spiegeln(true)).wert()),
+        json!(medien::FASSUNG_BILD)
+    );
+    // An der Buehne gibt es nur Farbe und Effekte: nur Spiegeln laesst das Feld weg.
+    let bu = buehne("b", "a.mp4", "9:16").bild(medien::bild().spiegeln(true).ausschnitt(0, 0.5, 0.5, 0.3, 1.0)).wert();
+    assert!(bu.get("bild").is_none());
+    assert_eq!(fassung(bu), json!(medien::FASSUNG));
+    let mut g = Ansicht::neu("t");
+    g.inhalt.push(gruppe(
+        "g",
+        "G",
+        false,
+        None,
+        &[],
+        vec![buehne("b", "a.mp4", "9:16").bild(medien::bild().vignette(0.5)).wert()],
+    ));
+    assert_eq!(g.wert()["ansicht"], json!(medien::FASSUNG_BILD), "auch in einer Gruppe");
+}
+
+#[test]
 fn handles() {
     for h in ["proxy.mp4", "p1_wellenform-2.png", "a"] {
         assert!(handle_gueltig(h), "{h}");
@@ -602,7 +831,7 @@ fn figur_felder_wie_im_vertrag_und_fassung_acht() {
     }
     assert_eq!(gesetzt.len(), erlaubt.len(), "der Bauer kann jedes Feld des Vertrags setzen");
     assert_eq!(v["nurAbFassung"]["figur"], json!(figur::FASSUNG), "figur gilt ab Fassung 8");
-    assert_eq!(v["ansicht"], json!(figur::FASSUNG_WERTE));
+    assert!(v["ansicht"].as_u64() >= Some(u64::from(figur::FASSUNG_WERTE)));
     assert_eq!(figur::ARTEN.to_vec(), vec!["figur"]);
     assert_eq!(v["figurNameMuster"], json!(figur::NAME_MUSTER));
     assert_eq!(v["figurNeutral"], json!(figur::NEUTRAL));
@@ -689,4 +918,30 @@ fn figurstand_wie_im_vertrag() {
     ] {
         assert_eq!(figur::Figurstand::aus_json(&schlecht), None, "{schlecht}");
     }
+}
+
+#[test]
+fn klappen_klappt_gruppen_auch_in_tiefe_und_dialog() {
+    use jhmod_modul::ansicht::Klappen;
+    let bauen = |k: &Klappen| {
+        let mut a = Ansicht::neu("K");
+        let innen = gruppe("innen", "Innen", true, None, &[], vec![]);
+        a.inhalt.push(gruppe("aussen", "Aussen", false, None, &[], vec![innen]));
+        a.dialog = Some(dialog("D", vec![gruppe("im-dialog", "Im Dialog", false, None, &[], vec![])], &[]));
+        k.anwenden(&mut a);
+        a
+    };
+    let mut k = Klappen::default();
+    for (id, vorgabe) in [("aussen", false), ("innen", true), ("im-dialog", false)] {
+        assert_eq!(Klappen::zu(&bauen(&k), id), Some(vorgabe), "{id}");
+        assert!(k.knopf(&bauen(&k), id), "{id}");
+        assert_eq!(Klappen::zu(&bauen(&k), id), Some(!vorgabe), "{id}");
+        assert!(k.knopf(&bauen(&k), id));
+        assert_eq!(Klappen::zu(&bauen(&k), id), Some(vorgabe), "{id} zurück");
+    }
+    assert!(k.knopf(&bauen(&k), "innen"));
+    k.vergessen("innen");
+    assert_eq!(Klappen::zu(&bauen(&k), "innen"), Some(true), "vergessen: wieder die Vorgabe");
+    assert!(!k.knopf(&bauen(&k), "kein-titel"));
+    assert_eq!(Klappen::zu(&bauen(&k), "kein-titel"), None);
 }

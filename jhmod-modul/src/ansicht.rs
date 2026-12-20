@@ -44,6 +44,7 @@ impl Ansicht {
             .max(crate::bild::fassung(&v))
             .max(crate::werkbank::fassung(&v))
             .max(crate::figur::fassung(&v))
+            .max(crate::baukasten::fassung(&v))
             .max(crate::ANSICHT);
         v["ansicht"] = f.into();
         geprueft(v)
@@ -193,7 +194,8 @@ pub fn knoepfe(k: &[Knopf]) -> Vec<Value> {
 
 /// Element `gruppe`: aufklappbarer Abschnitt. Klick auf den Titel meldet
 /// [`crate::Ereignis::Knopf`] mit der `id` der Gruppe; auf- und zuklappen
-/// entscheidet das Modul (`zu`).
+/// entscheidet das Modul (`zu`). Wer `zu` nicht selbst fuehrt, nimmt [`Klappen`]:
+/// sonst tut der Titel nichts.
 pub fn gruppe(
     id: impl Into<String>,
     titel: impl Into<String>,
@@ -367,7 +369,7 @@ pub fn dialog(titel: impl Into<String>, inhalt: Vec<Value>, knoepfe_: &[Knopf]) 
 /// hier am Dateiende und nicht in `wert`: jede Zeile davor verschiebt die Zeilennummern, die Rust in die .wasm
 /// schreibt. Dann hat jedes Modul einen neuen Abdruck, und ein Mensch muss jedes auf jedem PC neu freigeben.
 #[inline(always)]
-fn geprueft(v: Value) -> Value {
+pub(crate) fn geprueft(v: Value) -> Value {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(id) = doppelte_id(&v) {
         panic!("id doppelt: {id}. Das Hauptfenster weist die ganze Ansicht ab, auch bei zwei Formularen mit gleichem Knopf.");
@@ -390,9 +392,26 @@ fn doppelte_id(ansicht: &Value) -> Option<String> {
                 }
             }
         }
-        ["leiste", "inhalt", "kinder", "knoepfe", "dialog"]
-            .iter()
-            .find_map(|k| v.get(*k).and_then(|w| gehen(w, gesehen)))
+        [
+            "leiste",
+            "inhalt",
+            "kinder",
+            "knoepfe",
+            "dialog",
+            "aktionen",
+            "menue",
+            "massen",
+            "zeilen",
+            "posten",
+            "werkzeuge",
+            "kopf",
+            "knopf",
+            "leer",
+            "avatar",
+            "abzeichen",
+        ]
+        .iter()
+        .find_map(|k| v.get(*k).and_then(|w| gehen(w, gesehen)))
     }
     gehen(ansicht, &mut std::collections::BTreeSet::new())
 }
@@ -418,5 +437,91 @@ mod tests {
     #[should_panic(expected = "id doppelt: los")]
     fn gleicher_knopf_in_zwei_formularen_faellt_im_test_auf() {
         zwei_formulare("los", "los").wert();
+    }
+}
+
+/// Auf- und Zuklappen aller Gruppen an einer Stelle: `zu` an `gruppe` ist dann nur
+/// die Vorgabe, bis der Mensch den Titel klickt. Lebt im Modul (etwa ein Feld
+/// `klappen`), nicht im Speicher.
+///
+/// ```
+/// use jhmod_modul::ansicht::{gruppe, Ansicht, Klappen};
+/// fn bauen(k: &Klappen) -> Ansicht {
+///     let mut a = Ansicht::neu("Liste");
+///     a.inhalt.push(gruppe("eintraege", "Eintraege", false, None, &[], vec![]));
+///     k.anwenden(&mut a);
+///     a
+/// }
+/// let mut k = Klappen::default();
+/// // Im Ereignis `Knopf { id }`, vor allem anderen:
+/// assert!(k.knopf(&bauen(&k), "eintraege"));
+/// assert_eq!(Klappen::zu(&bauen(&k), "eintraege"), Some(true));
+/// assert!(!k.knopf(&bauen(&k), "speichern")); // kein Gruppentitel: das Modul antwortet selbst
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Klappen {
+    zu: std::collections::BTreeMap<String, bool>,
+}
+
+impl Klappen {
+    /// Ist `id` der Titel einer Gruppe der gezeigten Ansicht `a`, klappt sie um und
+    /// sagt `true`; sonst `false`, dann gehoert der Knopf dem Modul.
+    pub fn knopf(&mut self, a: &Ansicht, id: &str) -> bool {
+        match Klappen::zu(a, id) {
+            Some(zu) => {
+                self.zu.insert(id.to_owned(), !zu);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Die Gruppe `id` gilt wieder so, wie die Seite sie baut (etwa beim Wechsel zu einem anderen Eintrag).
+    pub fn vergessen(&mut self, id: &str) {
+        self.zu.remove(id);
+    }
+
+    /// Setzt `zu` jeder Gruppe in Inhalt und Dialog, die der Mensch umgeklappt hat.
+    pub fn anwenden(&self, a: &mut Ansicht) {
+        if self.zu.is_empty() {
+            return;
+        }
+        for e in a.inhalt.iter_mut().chain(a.dialog.iter_mut()) {
+            self.setzen(e);
+        }
+    }
+
+    /// Ob die Gruppe `id` in `a` gerade zu ist; `None`, wenn `a` keine solche Gruppe hat.
+    pub fn zu(a: &Ansicht, id: &str) -> Option<bool> {
+        a.inhalt.iter().chain(a.dialog.iter()).find_map(|v| gruppe_suchen(v, id))
+    }
+
+    fn setzen(&self, v: &mut Value) {
+        match v {
+            Value::Object(o) => {
+                if o.get("art").and_then(Value::as_str) == Some("gruppe") {
+                    if let Some(zu) = o.get("id").and_then(Value::as_str).and_then(|id| self.zu.get(id)) {
+                        o.insert("zu".into(), Value::Bool(*zu));
+                    }
+                }
+                o.values_mut().for_each(|x| self.setzen(x));
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| self.setzen(x)),
+            _ => {}
+        }
+    }
+}
+
+fn gruppe_suchen(v: &Value, id: &str) -> Option<bool> {
+    match v {
+        Value::Object(o) => {
+            if o.get("art").and_then(Value::as_str) == Some("gruppe") && o.get("id").and_then(Value::as_str) == Some(id)
+            {
+                return Some(o.get("zu").and_then(Value::as_bool).unwrap_or(false));
+            }
+            o.values().find_map(|x| gruppe_suchen(x, id))
+        }
+        Value::Array(a) => a.iter().find_map(|x| gruppe_suchen(x, id)),
+        _ => None,
     }
 }

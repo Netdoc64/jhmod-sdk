@@ -1,4 +1,4 @@
-# Ansicht v1 bis v9
+# Ansicht v1 bis v11
 
 Ein Modul zeigt nichts selbst. Nach jedem Ereignis liefert es seine Ansicht als JSON mit festem Wortschatz; der
 Host prüft sie und baut sie aus Text zusammen. Freies HTML, Skripte und Stile gibt es nicht; Bilder und Videos nur in
@@ -23,6 +23,8 @@ Umlauf ist neu: verlass dich ohne weitere Auskunft nur auf Fassung 1 bis 3.
 | `werkbank` | 6, 7 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 6 (bzw. 7) zeigen, vorher Fassung 1 oder 2 |
 | `figur` | 8 | weist ab | erst nach dem Ereignis `schirm` mit `ansicht` ≥ 8 zeigen, vorher ohne Figur |
 | `figur` mit `werte` | 9 | weist ab | erst nach `schirm` mit `ansicht` ≥ 9 nennen, vorher die Figur ohne `werte` |
+| `video`/`buehne` mit `bild` | 10 | weist ab | erst nach `schirm` mit `ansicht` ≥ 10 nennen, vorher ohne `bild` |
+| Baukasten (Rahmen, Layout, Tabelle, Liste, Zustände, Knopf-Felder) | 11 | weist ab | erst nach `schirm` mit `ansicht` ≥ 11 (`baukasten::host_kann`), vorher die einfache Ansicht |
 
 Das Ereignis `schirm` nennt die höchste Fassung des Hosts. Es kommt nach `start` und nur von Hosts, die mindestens
 Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul muss auch so nutzbar sein.
@@ -32,9 +34,9 @@ Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul m
 | `art` | Felder | Bauer | Hinweis |
 |---|---|---|---|
 | `text` | `text`, `ton` | `text()` | |
-| `marke` | `text`, `ton` | `marke()` | kurzes Etikett |
+| `marke` | `text`, `ton`, optional `symbol` | `marke()`, `baukasten::abzeichen()` | kurzes Etikett; `symbol` **ab Fassung 11** |
 | `hinweis` | `text`, `ton`, optional `knopf` | `hinweis()` | bei `ton: fehler` als Alarm vorgelesen |
-| `knopf` | `id`, `text`, `stil` (`haupt`, `normal`, `gefahr`), `aus`, optional `hilfe`, `nachfrage` | `knopf()` | `gefahr` verlangt `nachfrage` |
+| `knopf` | `id`, `text`, `stil` (`haupt`, `normal`, `gefahr`), `aus`, optional `hilfe`, `nachfrage`; ab Fassung 11 `symbol`, `nur_symbol`, `kuerzel`, `laedt`, `grund`, `gewaehlt`, `menue` | `knopf()`, `baukasten::AlsAktion` | `gefahr` verlangt `nachfrage` |
 | `gruppe` | `id`, `titel`, `zu`, optional `info`, `knoepfe`, `kinder` | `gruppe()` | Klick auf den Titel meldet `knopf` mit der Gruppen-`id` |
 | `kachel` | `id`, `titel`, optional `untertitel`, `marken`, `fakten` (`name`, `wert`), `knoepfe` | `Kachel` | `marken` nur Elemente `marke` |
 | `suche` | `id`, `wert`, `platzhalter` | `suche()` | meldet `eingabe` nach 250 ms Ruhe |
@@ -42,11 +44,12 @@ Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul m
 | `schalter` | `id`, `text`, `wert` | `schalter()` | meldet `eingabe`. **Nie** für Rechte: Rechte stellt nur der Host ein |
 | `formular` | `id`, `felder`, `knoepfe` | `formular()` | meldet `formular` mit allen Werten |
 | `graph` | `id`, `knoten`, `kanten` | `graph()` | **ab Fassung 2**, siehe unten; Klick auf einen Knoten meldet `knopf` mit `<graph-id>:<knoten-id>` |
-| `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl` | siehe Fassung 3 | `medien::*` | **ab Fassung 3** |
+| `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl` | siehe Fassung 3 | `medien::*` | **ab Fassung 3**; `bild` an `video` und `buehne` **ab Fassung 10**, siehe unten |
 | `rahmen` | `id`, `seite`, optional `titel` | `rahmen::rahmen()` | **ab Fassung 4**, siehe unten; kein Ereignis an das Modul |
 | `bild` | `id`, `quelle`, optional `alt`, optional `klickbar` | `bild::bild()`, `bild::bild_klickbar()` | **ab Fassung 5**, siehe unten; `bildklick` nur mit `klickbar` |
 | `werkbank` | siehe Fassung 6 | `werkbank::Werkbank` | **ab Fassung 6**; meldet `werkbank` |
 | `figur` | `id`, `stimmung`, `alt`, optional `figur`, optional `werte`, optional `geste` | `figur::figur()` | **ab Fassung 8**, `werte` **ab Fassung 9**, siehe unten; der Host meldet `figurstand` |
+| `spalten`, `raster`, `teiler`, `karte`, `trenner`, `tabelle`, `liste`, `leer`, `fortschritt`, `schritte`, `avatar`, `knopfgruppe` | siehe Fassung 11 | `baukasten::*` | **ab Fassung 11** |
 
 Feld eines Formulars (`feld()`): `id`, `name`, `typ` (`text`, `zahl`, `auswahl`, `schalter`, `bereich`), `wert`,
 optional `optionen`, `hilfe`, `fehler`, `pflicht`. `wert` ist nur Text, Zahl, Ja/Nein oder leer.
@@ -299,6 +302,115 @@ weist die Ansicht ab. Sonst gilt alles wie in Fassung 8.
 `Ansicht::wert()` schreibt 9, sobald eine Figur `werte` trägt (`figur::FASSUNG_WERTE`). Der Bauer `.werte()` lässt weg,
 was kein Objekt ist oder die Grenze überschreitet.
 
+## Fassung 10: Aussehen des Bilds
+
+`"ansicht": 10` erlaubt an `video` und `buehne` das Feld `bild`: wie der Host das Bild **sofort** zeigt, etwa die Farbe
+und die Effekte eines Videoschnitts, ohne dass ein Werkzeug erst rechnet. In Fassung 9 ist das Feld unbekannt, und der
+Host weist die Ansicht ab. Sonst gilt alles wie in Fassung 9. Bauer: `medien::bild()`, dann `Video::bild()` oder
+`Buehne::bild()`.
+
+```json
+{"art":"video","id":"vid","medien":"proxy.mp4","position_ms":12000,"von_ms":0,"bis_ms":39500,
+ "bild":{"helligkeit":0.05,"kontrast":1.2,"saettigung":1.3,"farbtemperatur":5600,"unschaerfe":0.004,
+         "graustufen":0.25,"vignette":0.4,"spiegeln":true,
+         "ausschnitt":[{"t_ms":0,"x":0.42,"y":0.5,"b":0.316,"h":1},{"t_ms":30000,"x":0.6,"y":0.5,"b":0.2,"h":0.632}]}}
+```
+
+| Feld | Bereich | Neutral | Bedeutung |
+|---|---|---|---|
+| `helligkeit` | −1 bis 1 | 0 | wird zum Bild addiert |
+| `kontrast` | 0 bis 3 | 1 | Faktor um das mittlere Grau, nur auf die Helligkeit |
+| `saettigung` | 0 bis 3 | 1 | Faktor der Farbanteile; 0 ist grau |
+| `farbtemperatur` | 1000 bis 40000 | 6500 | Kelvin, weniger ist wärmer; die Helligkeit bleibt |
+| `unschaerfe` | 0 bis 0,1 | 0 | Stärke (Sigma) als Anteil der gezeigten Bildbreite |
+| `graustufen`, `negativ`, `vignette` | 0 bis 1 | 0 | Anteil |
+| `spiegeln` | Ja/Nein | nein | waagrecht, **nur am Video** |
+| `ausschnitt` | 1 bis `listeMax` Schlüssel | ganzes Bild | **nur am Video**: `t_ms` (Zeit des Mediums, streng steigend), Mittelpunkt `x`/`y`, Größe `b`/`h` (Anteile des Mediums, größer 0); dazwischen linear, davor der erste, danach der letzte |
+
+- Nur diese Zahlen, nie eine Stilangabe als Text. Ein Wert außerhalb des Bereichs, ein unbekanntes Feld oder `spiegeln`
+  und `ausschnitt` an der Bühne weisen die Ansicht ab (`medienBild`, `medienBildBereiche`, `medienBildNurVideo`,
+  `ausschnitt` im Vertrag). Der Bauer beschneidet auf den Bereich und lässt an der Bühne weg, was dort nicht gilt.
+- Reihenfolge im Host: Ausschnitt, Farbe (Helligkeit, Kontrast, Sättigung, dann Farbtemperatur), Unschärfe,
+  Graustufen, Negativ, Spiegeln, zuletzt die Vignette.
+- Es ist eine **Vorschau**: der Host nähert an, was er schnell zeichnen kann. Wer das genaue Ergebnis braucht, rechnet
+  es mit einem eigenen Werkzeug und zeigt es als zweites `video`.
+- Die Kästen einer Bühne gelten weiter im ganzen, ungespiegelten Medium.
+- Ein leeres Bild ändert nichts: der Bauer lässt das Feld dann weg, und die Ansicht bleibt Fassung 3.
+
+`Ansicht::wert()` schreibt 10, sobald ein `video` oder eine `buehne` `bild` trägt (`medien::FASSUNG_BILD`).
+
+## Fassung 11: Baukasten
+
+`"ansicht": 11` macht aus einem Modul eine Oberfläche wie eine Web-Anwendung: Rahmen mit Kopf, Navigation,
+Werkzeugleiste und Meldungen; Layout; Tabellen und Listen mit Sortieren, Auswahl und Aktionen; Zustände; Knöpfe mit
+Zeichen, Kürzel, Grund und Menü. Das Modul nennt nur, **was wo steht**. Aussehen (Farben, Rundung, Abstände, Dichte,
+Schrift, hell und dunkel) kommt aus dem Design des Hosts (Fläche `modul-ansicht`), schmale Schirme, Tastatur, Fokus und
+Vorleser macht der Host. In Fassung 10 ist alles hier Unbekannte ein Grund, die ganze Ansicht abzuweisen. Bauer:
+[`jhmod_modul::baukasten`](../jhmod-modul/src/baukasten.rs), die ganze Oberfläche mit `baukasten::Oberflaeche`, die das
+Modul aus `Modul::oberflaeche()` liefert (`Some` gilt statt `Modul::ansicht()`).
+
+```json
+{"ansicht":11,"titel":"Schnitt",
+ "kopf":{"titel":"Talk","untertitel":"3 Clips","pfad":[{"id":"nav:start","text":"Projekte"},{"text":"Talk"}],
+         "aktionen":[{"art":"knopf","id":"export","text":"Export","stil":"haupt","symbol":"export","kuerzel":"Strg+E"}]},
+ "navigation":{"art":"reiter","gewaehlt":"r:clips","punkte":[{"id":"r:projekt","text":"Projekt"},{"id":"r:clips","text":"Clips","zahl":"3"}]},
+ "werkzeuge":[{"art":"knopfgruppe","verbunden":true,"knoepfe":[...]}],
+ "inhalt":[{"art":"tabelle","id":"clips","spalten":[...],"zeilen":[...],"auswahl":"viele","gewaehlt":[],"massen":[...]}],
+ "meldungen":[{"id":"m7","text":"Gespeichert.","ton":"ok"}],
+ "dialog":null}
+```
+
+**Rahmen** (Felder der Wurzel, alle wahlfrei):
+
+| Feld | Inhalt | Verhalten im Host |
+|---|---|---|
+| `kopf` | `titel`, `untertitel`, `pfad` (`id`, `text`), `aktionen` (Knöpfe), `abzeichen` (Marken) | Pfad als Brotkrumen; ein Glied mit `id` meldet `knopf`, das letzte ist die aktuelle Seite |
+| `navigation` | `art` (`reiter`, `seitenleiste`), `gewaehlt`, `punkte` (`id`, `text`, `symbol`, `zahl`, `aus`, `grund`, `hilfe`) | Klick auf einen anderen Punkt meldet `knopf` mit seiner `id`; Pfeiltasten wandern, `gewaehlt` muss ein Punkt sein |
+| `werkzeuge` | Elemente | Werkzeugleiste über dem Inhalt |
+| `meldungen` | `id`, `text`, `ton`, `knopf`, `bleibt` | jede `id` erscheint einmal und verschwindet nach der Zeit aus dem Design; `fehler`, mit Knopf oder `bleibt` bleibt sie, bis der Mensch schließt. Neue Meldung = neue `id` |
+| `dialog` | dazu `ton` (`normal`, `gefahr`), `schliessen` (id), `breite` (`schmal`, `normal`, `breit`) | Esc, × und Klick daneben melden `knopf` mit `schliessen`; Fokus bleibt im Dialog und geht danach zurück |
+
+**Elemente der Fassung 11:**
+
+| `art` | Felder | Hinweis |
+|---|---|---|
+| `spalten` | `kinder`, `gewichte` (je 1 bis 12), `ausrichtung` (`oben`, `mitte`, `unten`) | nebeneinander, schmal untereinander |
+| `raster` | `kinder`, `breite` (`schmal`, `mittel`, `breit`) | so viele Spalten, wie passen |
+| `teiler` | `id`, `richtung` (`waagrecht`, `senkrecht`), `anteil` (0,1 bis 0,9), `kinder` (genau zwei) | der Mensch zieht die Grenze (Maus, Pfeiltasten); der Host behält sie, bis `anteil` sich ändert |
+| `karte` | optional `id`, `titel`, `untertitel`, `symbol`, `abzeichen`, `aktionen`, `kinder`, `ton` | Kasten mit Kopf |
+| `trenner` | optional `text` | Linie |
+| `tabelle` | `id`, `spalten` (`id`, `titel`, `sortierbar`, `ausrichtung`, `breite`, `hilfe`), `zeilen` (`id`, `zellen`, `aktionen`, `ton`, `aus`), `sortierung` (`spalte`, `richtung` `auf`/`ab`), `auswahl` (`keine`, `eine`, `viele`), `gewaehlt`, `massen`, `leer`, `oeffnen`, `dicht` | Zelle: `text`, `ton`, `wert` (Zahl oder Text zum Sortieren), `symbol`, `marke`. So viele Zellen wie Spalten. Mehr Aktionen, als das Design je Zeile zeigt, gehen in „Mehr“ |
+| `liste` | `id`, `posten` (`id`, `titel`, `untertitel`, `symbol`, `avatar`, `abzeichen`, `aktionen`, `ton`, `aus`), `auswahl`, `gewaehlt`, `ordnen`, `oeffnen`, `leer` | mit `ordnen` umsortieren per Ziehen oder Alt+Pfeil |
+| `leer` | `titel`, optional `symbol`, `text`, `knopf` | was hier stünde, warum nichts da ist, der nächste Schritt |
+| `fortschritt` | optional `id`, `wert` (0 bis 1, ohne: unbestimmt), `text`, `ton` | Balken |
+| `schritte` | optional `id`, `schritte` (`text`, `stand` `offen`/`aktiv`/`fertig`/`fehler`, `hilfe`) | Ablauf in Schritten |
+| `avatar` | `name`, optional `bild` (wie `bild.quelle`), `ton`, `groesse` (`klein`, `normal`, `gross`) | ohne Bild die Anfangsbuchstaben |
+| `knopfgruppe` | `knoepfe`, `verbunden` | zusammengehörige Knöpfe, verbunden als Segmente |
+
+**Knopf ab Fassung 11:** `symbol` (Zeichen), `nur_symbol` (nur mit `symbol`; der Text wird Tipp und Name für Vorleser),
+`kuerzel` (Muster `kuerzelMuster`, etwa `Strg+S`, `Umschalt+N`, `Entf`, `F2`; jedes höchstens einmal je Ansicht; in
+Eingabefeldern nur mit Strg oder Alt), `laedt` (Kreisel, gesperrt), `grund` (warum `aus`; erscheint bei Maus, Fokus und
+Antippen, ein Klick zeigt ihn statt nichts zu tun), `gewaehlt` (Umschalter), `menue` (Knöpfe, ohne Menü darin; der
+Knopf klappt es auf und meldet selbst nichts). Jeder Knopf mit `hilfe` oder `grund` hat einen Tipp; der Host zeigt ihn
+nach der Verzögerung aus dem Design, beim Fokus und bei langem Antippen. Die Zeichen stehen im Vertrag unter `symbole`.
+
+**Ereignisse** (`baukastenEreignisse`, in der Crate `baukasten::Baukastenereignis::aus(&e)`):
+
+| Ereignis | Felder | Wann |
+|---|---|---|
+| `sortiert` | `id`, `spalte`, `richtung` | Klick auf einen sortierbaren Spaltenkopf; der Host sortiert sofort selbst |
+| `auswahl` | `id`, `zeilen` | Auswahl einer Tabelle oder Liste geändert: alle gewählten |
+| `zeile` | `id`, `zeile` | Doppelklick oder Eingabe auf eine Zeile, nur mit `oeffnen` |
+| `geordnet` | `id`, `reihenfolge` | neue Reihenfolge einer Liste mit `ordnen` |
+
+- ids von Spalten, Zeilen und Posten gelten nur in ihrem Element; ids von Aktionen, Punkten, Pfadgliedern und Meldungen
+  in der ganzen Ansicht (etwa `loeschen:<zeile>`).
+- Sortierung und Auswahl merkt sich das Modul und gibt sie in der nächsten Ansicht zurück. Was der Host schon
+  sortiert hat, bleibt bis dahin stehen.
+- Für Meldungen nimmst du `meldungen` statt gestapelter `hinweis`, für Gefährliches einen Dialog mit `ton: gefahr` oder
+  `stil: gefahr` mit `nachfrage`, für leere Tabellen und Listen `leer` mit dem nächsten Schritt.
+- `Ansicht::wert()` und `Oberflaeche::wert()` schreiben 11, sobald etwas davon vorkommt (`baukasten::fassung`).
+
 ## Handy (Fernbedienung)
 
 Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...], "auffrischen": true}`, dass es eine Handy-Ansicht hat. Ohne das Feld
@@ -310,6 +422,11 @@ bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
   `text`, `marke` und `hinweis` zeigt es immer, damit keine Warnung still fehlt.
 - Nur am PC gibt es `video`, `zeitleiste`, `buehne`, `textliste`, `bildwahl`, `rahmen`, `werkbank`, `figur`. Das Handy lässt sie
   weg und nennt sie in einem Satz am Ende. Kein freies HTML, keine WebView, keine Skript-Brücke.
+- Den Baukasten (Fassung 11) setzt der Host für das Handy um: `tabelle` und `liste` werden Kacheln (erste Zelle Titel,
+  die übrigen Fakten), `karte` eine Gruppe, `leer` ein Hinweis mit Knopf, `fortschritt`, `schritte` und `trenner` Text;
+  `spalten`, `raster`, `teiler` und `knopfgruppe` lösen sich in ihre Kinder auf, `avatar` fällt weg. Navigation und
+  Hauptaktionen kommen in die Leiste, Meldungen als Hinweise nach oben; ein Menü wird zu einzelnen Knöpfen, `grund` zur
+  Hilfe. `arten` im Manifest nennt dafür die Arten, die am Handy ankommen (etwa `kachel`, `gruppe`).
 - Passt eine Ansicht nicht auf das Handy (etwa 12 KB), fällt hinten weg, was zu viel ist, mit einem Satz dazu. Das Wichtige
   gehört nach vorn.
 - Kein Knopf trägt die Modul-ID als `id`: am Handy heißt das „Ansicht öffnen“ und kommt nicht als `knopf` an.

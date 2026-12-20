@@ -1,6 +1,7 @@
 {
-  "ansicht": 9,
+  "ansicht": 11,
   "dialog": {
+    "breite": "breit",
     "inhalt": [
       {
         "art": "formular",
@@ -74,7 +75,9 @@
         "text": "Schliessen"
       }
     ],
-    "titel": "Bearbeiten"
+    "schliessen": "schliessen",
+    "titel": "Bearbeiten",
+    "ton": "gefahr"
   },
   "inhalt": [
     {
@@ -193,6 +196,33 @@
     },
     {
       "art": "video",
+      "bild": {
+        "ausschnitt": [
+          {
+            "b": 0.316,
+            "h": 1.0,
+            "t_ms": 0,
+            "x": 0.42,
+            "y": 0.5
+          },
+          {
+            "b": 0.2,
+            "h": 0.632,
+            "t_ms": 30000,
+            "x": 0.6,
+            "y": 0.5
+          }
+        ],
+        "farbtemperatur": 5600.0,
+        "graustufen": 0.25,
+        "helligkeit": 0.05,
+        "kontrast": 1.2,
+        "negativ": 0.0,
+        "saettigung": 1.3,
+        "spiegeln": true,
+        "unschaerfe": 0.004,
+        "vignette": 0.4
+      },
       "bis_ms": 39500,
       "id": "vid",
       "markierung": {
@@ -253,6 +283,16 @@
     },
     {
       "art": "buehne",
+      "bild": {
+        "farbtemperatur": 5600.0,
+        "graustufen": 0.25,
+        "helligkeit": 0.05,
+        "kontrast": 1.2,
+        "negativ": 0.0,
+        "saettigung": 1.3,
+        "unschaerfe": 0.004,
+        "vignette": 0.4
+      },
       "id": "bu",
       "kaesten": [
         {
@@ -425,8 +465,361 @@
         },
         "titel": "Funke in Rot"
       }
+    },
+    {
+      "art": "spalten",
+      "ausrichtung": "oben",
+      "gewichte": [
+        2,
+        1
+      ],
+      "kinder": [
+        {
+          "art": "tabelle",
+          "auswahl": "viele",
+          "dicht": true,
+          "gewaehlt": [
+            "c1"
+          ],
+          "id": "clips",
+          "leer": {
+            "art": "leer",
+            "symbol": "film",
+            "text": "Erst Kandidaten wählen.",
+            "titel": "Noch keine Clips"
+          },
+          "massen": [
+            {
+              "art": "knopf",
+              "aus": false,
+              "id": "clips:export",
+              "stil": "normal",
+              "symbol": "export",
+              "text": "Exportieren"
+            }
+          ],
+          "oeffnen": true,
+          "sortierung": {
+            "richtung": "ab",
+            "spalte": "dauer"
+          },
+          "spalten": [
+            {
+              "breite": "weit",
+              "hilfe": "Titel des Clips",
+              "id": "name",
+              "sortierbar": true,
+              "titel": "Name"
+            },
+            {
+              "ausrichtung": "rechts",
+              "id": "dauer",
+              "sortierbar": true,
+              "titel": "Dauer"
+            },
+            {
+              "ausrichtung": "mitte",
+              "breite": "eng",
+              "id": "stand",
+              "titel": "Stand"
+            }
+          ],
+          "zeilen": [
+            {
+              "aktionen": [
+                {
+                  "art": "knopf",
+                  "aus": false,
+                  "id": "c1:oeffnen",
+                  "nur_symbol": true,
+                  "stil": "normal",
+                  "symbol": "stift",
+                  "text": "Öffnen"
+                },
+                {
+                  "art": "knopf",
+                  "aus": false,
+                  "id": "c1:weg",
+                  "nachfrage": "Clip löschen?",
+                  "nur_symbol": true,
+                  "stil": "gefahr",
+                  "symbol": "loeschen",
+                  "text": "Löschen"
+                }
+              ],
+              "id": "c1",
+              "zellen": [
+                {
+                  "symbol": "film",
+                  "text": "Erster Clip"
+                },
+                {
+                  "text": "0:42",
+                  "wert": 42.0
+                },
+                {
+                  "marke": true,
+                  "text": "fertig",
+                  "ton": "ok"
+                }
+              ]
+            },
+            {
+              "aus": true,
+              "id": "c2",
+              "ton": "warnung",
+              "zellen": [
+                {
+                  "text": "Zweiter"
+                },
+                {
+                  "text": "1:10",
+                  "wert": 70.0
+                },
+                {
+                  "text": "offen"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "abzeichen": [
+            {
+              "art": "marke",
+              "text": "aktiv",
+              "ton": "ok"
+            }
+          ],
+          "aktionen": [
+            {
+              "art": "knopf",
+              "aus": false,
+              "id": "karte1:mehr",
+              "menue": [
+                {
+                  "art": "knopf",
+                  "aus": false,
+                  "id": "karte1:umbenennen",
+                  "stil": "normal",
+                  "symbol": "stift",
+                  "text": "Umbenennen"
+                },
+                {
+                  "art": "knopf",
+                  "aus": false,
+                  "id": "karte1:weg",
+                  "nachfrage": "Projekt löschen?",
+                  "stil": "gefahr",
+                  "text": "Löschen"
+                }
+              ],
+              "nur_symbol": true,
+              "stil": "normal",
+              "symbol": "mehr",
+              "text": "Mehr"
+            }
+          ],
+          "art": "karte",
+          "id": "karte1",
+          "kinder": [
+            {
+              "art": "fortschritt",
+              "text": "Rendern 40 %",
+              "ton": "info",
+              "wert": 0.4
+            },
+            {
+              "art": "fortschritt",
+              "text": "Lädt",
+              "ton": "normal"
+            }
+          ],
+          "symbol": "ordner",
+          "titel": "Projekt",
+          "ton": "info",
+          "untertitel": "3 Clips"
+        }
+      ]
+    },
+    {
+      "art": "raster",
+      "breite": "mittel",
+      "kinder": [
+        {
+          "art": "avatar",
+          "name": "Ben"
+        },
+        {
+          "art": "text",
+          "text": "Kachel",
+          "ton": "normal"
+        }
+      ]
+    },
+    {
+      "anteil": 0.3,
+      "art": "teiler",
+      "id": "teil",
+      "kinder": [
+        {
+          "art": "liste",
+          "auswahl": "eine",
+          "gewaehlt": [
+            "q1"
+          ],
+          "id": "quellen",
+          "leer": {
+            "art": "leer",
+            "knopf": {
+              "art": "knopf",
+              "aus": false,
+              "id": "q:neu",
+              "stil": "haupt",
+              "symbol": "plus",
+              "text": "Quelle hinzufügen"
+            },
+            "symbol": "ordner",
+            "titel": "Keine Quellen"
+          },
+          "oeffnen": true,
+          "ordnen": true,
+          "posten": [
+            {
+              "abzeichen": [
+                {
+                  "art": "marke",
+                  "text": "neu",
+                  "ton": "info"
+                }
+              ],
+              "aktionen": [
+                {
+                  "art": "knopf",
+                  "aus": false,
+                  "id": "q1:weg",
+                  "nur_symbol": true,
+                  "stil": "normal",
+                  "symbol": "schliessen",
+                  "text": "Entfernen"
+                }
+              ],
+              "avatar": {
+                "art": "avatar",
+                "name": "Anna Berg"
+              },
+              "id": "q1",
+              "titel": "Talk",
+              "ton": "ok",
+              "untertitel": "1:02:00"
+            },
+            {
+              "aus": true,
+              "id": "q2",
+              "symbol": "mikrofon",
+              "titel": "Podcast"
+            }
+          ]
+        },
+        {
+          "art": "schritte",
+          "schritte": [
+            {
+              "stand": "fertig",
+              "text": "Quelle"
+            },
+            {
+              "stand": "aktiv",
+              "text": "Kandidaten"
+            },
+            {
+              "stand": "offen",
+              "text": "Export"
+            },
+            {
+              "stand": "fehler",
+              "text": "Upload"
+            }
+          ]
+        }
+      ],
+      "richtung": "waagrecht"
+    },
+    {
+      "art": "trenner",
+      "text": "Mehr"
+    },
+    {
+      "art": "leer",
+      "knopf": {
+        "art": "knopf",
+        "aus": false,
+        "id": "suche:leeren",
+        "stil": "normal",
+        "text": "Suche leeren"
+      },
+      "symbol": "suche",
+      "text": "Anderen Suchbegriff versuchen.",
+      "titel": "Nichts gefunden"
+    },
+    {
+      "art": "knopfgruppe",
+      "knoepfe": [
+        {
+          "art": "knopf",
+          "aus": false,
+          "id": "speichern2",
+          "kuerzel": "Strg+S",
+          "laedt": true,
+          "stil": "haupt",
+          "symbol": "haken",
+          "text": "Speichern"
+        },
+        {
+          "art": "knopf",
+          "aus": true,
+          "grund": "Erst einen Clip wählen.",
+          "id": "rendern",
+          "stil": "normal",
+          "text": "Rendern"
+        }
+      ],
+      "verbunden": false
     }
   ],
+  "kopf": {
+    "abzeichen": [
+      {
+        "art": "marke",
+        "symbol": "stern",
+        "text": "neu",
+        "ton": "info"
+      }
+    ],
+    "aktionen": [
+      {
+        "art": "knopf",
+        "aus": false,
+        "id": "teilen",
+        "kuerzel": "Strg+T",
+        "nur_symbol": true,
+        "stil": "normal",
+        "symbol": "teilen",
+        "text": "Teilen"
+      }
+    ],
+    "pfad": [
+      {
+        "id": "pfad:start",
+        "text": "Start"
+      },
+      {
+        "text": "Beispiel"
+      }
+    ],
+    "titel": "Beispiel",
+    "untertitel": "Alles, was der Baukasten kann"
+  },
   "leiste": [
     {
       "art": "suche",
@@ -459,5 +852,77 @@
       "text": "Neu"
     }
   ],
-  "titel": "Beispiel"
+  "meldungen": [
+    {
+      "id": "m1",
+      "text": "Gespeichert.",
+      "ton": "ok"
+    },
+    {
+      "bleibt": true,
+      "id": "m2",
+      "knopf": {
+        "art": "knopf",
+        "aus": false,
+        "id": "m2:nochmal",
+        "stil": "normal",
+        "symbol": "aktualisieren",
+        "text": "Nochmal"
+      },
+      "text": "Export fehlgeschlagen.",
+      "ton": "fehler"
+    }
+  ],
+  "navigation": {
+    "art": "reiter",
+    "gewaehlt": "reiter:start",
+    "punkte": [
+      {
+        "id": "reiter:start",
+        "symbol": "haus",
+        "text": "Start"
+      },
+      {
+        "hilfe": "Weitere Teile",
+        "id": "reiter:mehr",
+        "text": "Mehr",
+        "zahl": "3"
+      },
+      {
+        "aus": true,
+        "grund": "Erst anmelden",
+        "id": "reiter:zu",
+        "text": "Gesperrt"
+      }
+    ]
+  },
+  "titel": "Beispiel",
+  "werkzeuge": [
+    {
+      "art": "knopfgruppe",
+      "knoepfe": [
+        {
+          "art": "knopf",
+          "aus": false,
+          "gewaehlt": true,
+          "id": "ansicht:liste",
+          "nur_symbol": true,
+          "stil": "normal",
+          "symbol": "liste",
+          "text": "Liste"
+        },
+        {
+          "art": "knopf",
+          "aus": false,
+          "gewaehlt": false,
+          "id": "ansicht:raster",
+          "nur_symbol": true,
+          "stil": "normal",
+          "symbol": "raster",
+          "text": "Raster"
+        }
+      ],
+      "verbunden": true
+    }
+  ]
 }

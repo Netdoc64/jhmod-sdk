@@ -1,6 +1,6 @@
 # Werkzeuge des Hosts Jihad
 
-Diese Datei erzeugt Jihad aus seinen eigenen Quellen; von Hand nicht ändern. Maschinenlesbar: [`jhmod-modul/werkzeuge.json`](../jhmod-modul/werkzeuge.json). Stand: SDK 5.4.0, ABI 5, 265 Werkzeuge.
+Diese Datei erzeugt Jihad aus seinen eigenen Quellen; von Hand nicht ändern. Maschinenlesbar: [`jhmod-modul/werkzeuge.json`](../jhmod-modul/werkzeuge.json). Stand: SDK 5.4.0, ABI 5, 275 Werkzeuge.
 
 Ein Werkzeug rufst du mit `werkzeug(name, &args)`. Es gilt erst, wenn es im Manifest unter `werkzeuge` steht und ein Mensch es in Jihad freigegeben hat; manche brauchen dazu eine Fähigkeit des Manifests (`faehigkeiten`) oder eine Fähigkeit des Connectors für den Zugang des Moduls. Beides gibt nur ein Mensch. Ausprobieren ohne Jihad: `node werkzeuge/pruefstand.mjs` (siehe `vorlage/AGENTS.md`, Abschnitt „An Jihad anschließen“).
 
@@ -75,6 +75,7 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `vorlagenAendern` | Vorlagen des Generators ändern | an |
 | `profilStand` | profilStand | an |
 | `cdpEreignisse` | Modul: Ereignisse aus der eigenen Seite empfangen (cdp_ereignisse) | aus |
+| `einmalcode` | Einmal-Codes anfragen | aus |
 | `cdpSenden` | Modul: Befehle an die eigene Seite senden (cdp_senden) | aus |
 | `unterhaltungenLesen` | Unterhaltungen lesen | aus |
 | `kiAnschluss` | KI-Anschluss sehen und Zugänge wegnehmen | an |
@@ -107,6 +108,8 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `elemente` | Sehen, was im Hauptfenster wo steht, und es bewegen | an |
 | `designLesen` | Design: lesen | an |
 | `designAendern` | Design: ändern | an |
+| `holenLesen` | Downloader: lesen | an |
+| `holenStarten` | Downloader: Videos holen | an |
 
 ## Werkzeuge
 
@@ -173,6 +176,8 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `design_vorlagen` | List design templates | – | liest | `designLesen` | an | ja | nein |
 | `design_wiederherstellen` | Restore an earlier design | `stand`* | (ändert) | `designAendern` | an | ja | nein |
 | `eingabe_lesen` | Read the values the person entered (never secrets) | `name`, `schema` | liest | `seiten` | an | ja | nein |
+| `einmalcode_eintragen` | Ask for a one-time code (TOTP) to be entered into the focused field | `runId`*, `eintrag`* | ändert | `bedienen` + `einmalcode` | aus | ja | nein |
+| `einmalcode_liste` | List the one-time code entries (TOTP) by name | – | liest | `einmalcode` | aus | ja | ja |
 | `einrichtung_stand` | Read what is left to set up | – | liest | `lage` | an | ja | ja |
 | `einstellung_browser` | Set the browser path | `path`* | (ändert) | `browserPfad` | an | ja | ja |
 | `einstellung_browser_installation` | Use the browser of the installation | – | (ändert) | `einstellungenAendern` | an | ja | ja |
@@ -205,6 +210,14 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `fueller_probe` | Try a sentence on the characters | `text`*, `geraet` | liest | `charakterLesen` | aus | ja | ja |
 | `get_workflow` | Read a workflow | `workflowId`*, `version` | liest | `lesen` | an | ja | nein |
 | `get_workflow_run` | Read a run | `runId`* | liest | `lesen` | an | ja | nein |
+| `holen_abbrechen` | Cancel a download run | `lauf`* | unumkehrbar | `holenStarten` | an | ja | nein |
+| `holen_bereit` | Is the downloader ready | – | liest | `holenLesen` | an | ja | nein |
+| `holen_grenzen` | Downloader limits | – | liest | `holenLesen` | an | ja | nein |
+| `holen_lauf_stand` | State of a download run | `lauf`* | liest | `holenLesen` | an | ja | nein |
+| `holen_liste` | List download runs | – | liest | `holenLesen` | an | ja | nein |
+| `holen_liste_quelle` | List a channel or playlist | `url`*, `max` | liest | `holenStarten` | an | ja | nein |
+| `holen_pruefen` | Check a video address | `url`* | liest | `holenStarten` | an | ja | nein |
+| `holen_starten` | Download a video or its audio | `url`*, `art`, `qualitaet`, `probe` | ändert | `holenStarten` | an | ja | nein |
 | `jhmod_dauer_widerrufen` | Revoke a standing permission of a module | `modul`*, `zugang`* | unumkehrbar | `lage` | an | ja | ja |
 | `jhmod_entkoppeln` | Unlink a key from a module | `modul`*, `handle`* | unumkehrbar | `lage` | an | ja | ja |
 | `jhmod_hauptprofil_entfernen` | Remove the main profile mark | – | unumkehrbar | `lage` | an | ja | ja |

@@ -10,6 +10,23 @@ Nebenversion (5.5.0). Das Merkmal `moduldaten` ändert nichts am Draht; ohne es 
 
 ### Neu
 
+- Rechtsklick-Menü des Moduls: Manifest-Feld `menue` (Einträge `id`, `text`, wahlweise `symbol`, `kuerzel`, `aus`,
+  `eintraege` oder `trenner`), Ereignis `menue` (`eintrag`, `element`), in Rust `menue::wahl`. Grenzen nur in
+  `jhmod-modul/menue.json`, Prüfung in `werkzeuge/menue.mjs`. Kein neues Recht: ein Klick geht nur an das Modul selbst.
+- Ansicht 13, Widget: eine kleine Ansicht des Moduls auf dem Desktop des Hosts in fester Größe (`1x1`, `2x1`, `2x2`).
+  Manifest-Feld `widget` (`groessen`, `vorgabe`), Ereignis `widget` (`groesse`), Antwort mit Wurzelfeld `widget`.
+  Grenzen nur in `jhmod-modul/widget.json` (Arten, Elemente je Größe, Tiefe, Textlänge, Takt); `werkzeuge/widget.mjs`
+  prüft Feld und Antwort, `werkzeuge/packen.mjs` weist ein ungültiges Feld ab (`widget_ungueltig`). Rust: Modul
+  `widget` (`Groesse`, `Widget`, `anfrage`, `FASSUNG`, `GRENZEN`) und die Methode `Modul::widget` mit Vorgabe `None`
+  (bestehende Module bauen weiter). Vertrag: `ansicht` 13, `wurzel` mit `widget`, `widget`, `widgetFassung`,
+  `widgetEreignisse`; Beispiel `tests/beispiel-widget.json`. **Älterer Host:** kennt das Feld nicht und weist das Paket
+  ab; erst nennen, wenn Jihad die Werkzeuge mit diesem Feld hat.
+- Manifest-Feld `symbol`: das Symbol des Moduls in Leiste, Desktop, Modulliste und am Handy. Ein Name aus dem festen
+  Symbolsatz (`jhmod-modul/symbol.json`, `satz`, z. B. `"film"`) oder ein quadratisches Bild als
+  `data:image/png` oder `data:image/webp` in Base64 (Grenzen unter `bild`: höchstens `bytes_max` Bytes, Kante
+  `kante_min` bis `kante_max` Pixel). Nie SVG, HTML oder eine Adresse. `werkzeuge/symbol.mjs` (`symbolPruefen`)
+  prüft es; `werkzeuge/packen.mjs` weist ein ungültiges ab (`symbol_ungueltig`). **Älterer Host:** kennt das Feld
+  nicht und weist das Paket ab; erst nennen, wenn Jihad die Werkzeuge mit diesem Feld hat.
 - Ansicht 11: **Baukasten** – Oberflächen wie eine Web-Anwendung. Rahmen an der Wurzel (`kopf` mit Pfad und
   Hauptaktionen, `navigation` als Reiter oder Seitenleiste, `werkzeuge`, `meldungen`, die von selbst verschwinden),
   Dialog mit `ton`, `schliessen`, `breite`; neue Arten `spalten`, `raster`, `teiler`, `karte`, `trenner`, `tabelle`
@@ -25,6 +42,31 @@ Nebenversion (5.5.0). Das Merkmal `moduldaten` ändert nichts am Draht; ohne es 
   `meldung`, `tabellenSpalte`, `tabellenZeile`, `zelle`, `sortierung`, `listenPosten`, `schritt`, `baukastenWahl`,
   `baukastenBereiche`, `kuerzelMuster`, `symbole`, `baukastenEreignisse`. `werkzeuge/wasm-pruefen.mjs` prüft alles
   davon. Jihad zeichnet es ab der nächsten Fassung des Browsers und setzt es am Handy in bekannte Arten um.
+- Ansicht 12: eigene Web-Oberfläche. Ein Modul bringt im Ordner `ui/` HTML, CSS und JavaScript mit und zeigt sie mit
+  dem Element `oberflaeche` (`id`, `titel`, `daten`, `ersatz`); Bauer `oberflaeche::oberflaeche()`, Meldungen der
+  Oberfläche als `oberflaeche::Meldung` (Ereignis `oberflaeche` mit `name` und `daten`), `oberflaeche::FASSUNG`.
+  Manifest-Feld `oberflaeche` (`einstieg`, `titel`). `werkzeuge/packen.mjs` legt `ui/` als Abschnitt `jhmod.ui` ins
+  `.wasm`, `werkzeuge/oberflaeche.mjs` prüft vorher. Brücke `oberflaeche/jhmod-ui.js` und Vorlage in `oberflaeche/`,
+  Beschreibung in `docs/OBERFLAECHE.md`, der Zähler zeigt seine Liste so. Vertrag: `ansicht` 12,
+  `elemente.oberflaeche`, `nurAbFassung.oberflaeche`, `oberflaecheEreignisse`, `oberflaeche` (Paket und Brücke).
+  **Älterer Host:** erst nach `schirm` mit `ansicht` ≥ 12 nennen. Jihad zeigt die Oberfläche ab der nächsten Fassung
+  des Browsers; bis dahin und am Handy den Ersatz.
+- `flow`: Werte eines Ablaufs beim Flow-Optimierer des Hosts lesen und Messungen melden (Host-Werkzeuge `flow_lesen`,
+  `flow_melden`). `Ablauf::neu(name, instanz)`, `frisch(frisch_ms, ruhe_ms)`, `holen(jetzt_ms)`, `melden(jetzt_ms, &[..])`
+  (nur Zahlen und ja/nein, die Fassung setzt der Helfer), `wert_mindestens`, `wert_zwischen`, `messen()`, `auffrischen(jetzt_ms)`
+  (fragt sofort und nennt die Uhr des Hosts, fuer Dauern innerhalb eines Ereignisses). Ohne Antwort des Hosts gelten die
+  eigenen Datendateien.
+- Ereignis `ziel` (`vertrag.json` `zielEreignisse`, `zielGeraete`): ein Host, der die Ansicht nicht am PC zeigt, nennt
+  gleich nach `start` das Gerät (`geraet`, heute `handy`) und ob der Weg dorthin Ende-zu-Ende verschlüsselt ist
+  (`endeZuEnde`). Leser `ziel::ziel(&e) -> Option<Ziel>`, `Ziel::inhalte()`: nur bei ausdrücklichem `true`. Ohne `ziel`
+  ändert sich nichts; ein älterer Host schickt es nie. Jihad schickt es im Modul-Läufer des Handys.
+- `profil::Sitzung::mit_start(adresse)`: die Startadresse einer Sitzung (eine Origin aus `cdp.origins`). Der Host
+  öffnet das Fenster leer (`about:blank`); dort geht nur `Page.navigate`, alles andere weist er mit `cdp_seite_leer` ab
+  (`profil::SEITE_LEER`). Mit Startadresse führt diese Abweisung einmal dorthin (warten, bis die Seite geladen ist),
+  dann wird der Ruf wiederholt. `sitzung_cdp_origin_verlassen` öffnet die Sitzung einmal
+  neu wie die anderen Codes einer verlorenen Sitzung. Ohne Startadresse bleibt alles wie bisher.
+- `profil::Sitzung::senden` ohne Schritte sorgt nur für Profil und Sitzung und schickt kein `cdp_senden` mehr (der Host
+  wies `schritte: []` mit `cdp_schritt_ungueltig` ab).
 - `ansicht::Klappen`: Auf- und Zuklappen aller Gruppen an einer Stelle. `knopf(&ansicht, id)` vor dem eigenen
   Knopf-Verteiler klappt eine Gruppe um, deren Titel geklickt wurde, `anwenden(&mut ansicht)` am Ende der Ansicht
   setzt `zu`, `vergessen(id)` stellt die Vorgabe der Seite wieder her. Ohne das tut der Titel einer Gruppe mit festem `zu` nichts, oder er landet als unbekannter Knopf beim

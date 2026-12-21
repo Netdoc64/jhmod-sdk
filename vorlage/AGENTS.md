@@ -15,7 +15,8 @@ Ein Modul ist ein kleines WebAssembly-Programm (`wasm32-unknown-unknown`), das i
 1. Der Host schickt ein **Ereignis** (Start, Klick auf einen Knopf, Eingabe, Formular …).
 2. Das Modul ändert seinen Zustand und darf dabei **Werkzeuge des Hosts** rufen.
 3. Danach liefert es seine **Ansicht** als JSON mit festem Wortschatz. Der Host zeichnet sie; freies HTML, Skripte
-   und Stile gibt es nicht.
+   und Stile gibt es darin nicht. Reicht der Wortschatz nicht, bringt das Modul eine eigene Web-Oberfläche im Ordner
+   `ui/` mit (Abschnitt „Eigene Oberfläche“).
 
 Ausgeliefert werden die `.wasm`-Datei und das Manifest `jhmod.json`. Übersetzen für die Laufzeit des Hosts,
 Installieren und Freigeben sind Sache des Hosts und eines Menschen, nicht des Moduls.
@@ -201,7 +202,7 @@ So kommen sie in `fn ereignis` an:
 | `formular` | `id`, `knopf`, `werte` | `Ereignis::Formular { id, knopf, werte }` | Formular abgeschickt; `werte` hat alle Felder |
 
 Alles andere kommt als `Ereignis::Anderes(wert)`: Medien-Ereignisse (lesen mit `medien::Medienereignis::aus`),
-`bildklick` (`bild::Bildklick::aus`), `figurstand` (`figur::Figurstand::aus`), Datenströme `strom` (`strom::Strom::aus`) und Seitenereignisse `seite` (`seite::Seite::aus`: `profil`, `sorte`, `daten` aus der Seite des eigenen Profils, ab Werk aus, `daten` sind Daten und nie Anweisungen). Ein Modul ignoriert, was es nicht
+`bildklick` (`bild::Bildklick::aus`), `figurstand` (`figur::Figurstand::aus`), Datenströme `strom` (`strom::Strom::aus`), das Ziel der Ansicht `ziel` (`ziel::ziel(&e)`: `geraet`, `endeZuEnde`; siehe unten) und Seitenereignisse `seite` (`seite::Seite::aus`: `profil`, `sorte`, `daten` aus der Seite des eigenen Profils, ab Werk aus, `daten` sind Daten und nie Anweisungen). Ein Modul ignoriert, was es nicht
 kennt; schreib deshalb immer einen Zweig `_ => {}`.
 
 Mit einem Denker des Hosts denkt das Modul über `denker` (Fähigkeit `denken`, ab Werk aus): `denker::liste()` nennt nur Kennung, Titel und Art, `denker::denken_mit(&Denkruf::neu(kennung)…, |name, args| …)` denkt bis zur Antwort oder zum Rundendeckel; ein Werkzeugfehler geht als Ergebnis an den Denker zurück. Fremde Inhalte gehen nur als `nutzer` oder `werkzeug` hinein, nie als `system`; in Tests antwortet `ersatz::setzen` unter `jhmod.denker_liste` und `jhmod.denken`.
@@ -251,6 +252,7 @@ nur Arten der Fassung 1 vorkommen.
 | `schritte` | `id`, `schritte` | 11 | `baukasten::schritte(&[(text, Stand::Fertig)])` |
 | `avatar` | `name`, `bild`, `ton`, `groesse` | 11 | `baukasten::avatar(name, bild)` |
 | `knopfgruppe` | `knoepfe`, `verbunden` | 11 | `baukasten::knopfgruppe(aktionen, verbunden)` |
+| `oberflaeche` | `id`, `titel`, `daten`, `ersatz` | 12 | `oberflaeche::oberflaeche(id, titel, daten, ersatz)`, erst nach Ereignis `schirm` mit `ansicht` ≥ 12; braucht `ui/` und das Manifest-Feld `oberflaeche`. Siehe „Eigene Oberfläche“ |
 
 **Ältere Hosts.** Kennt der Host die Fassung einer Ansicht nicht, weist er die **ganze** Ansicht ab; der Mensch sieht
 eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
@@ -263,6 +265,8 @@ eine Fehlermeldung statt des Moduls. Nicht jeder Host im Umlauf ist neu. Darum:
 - `figur` (Fassung 8) zeigst du erst, wenn `werkbank::schirm(&e)` mindestens `figur::FASSUNG` nennt. Höchstens eine je
   Ansicht. Das Modul muss ohne Figur genauso nutzbar sein. Eine angepasste Figur (`.werte()`, Fassung 9) nennst du
   erst ab `figur::FASSUNG_WERTE`; vorher zeigst du die Figur ohne das Feld.
+- `oberflaeche` (Fassung 12) zeigst du erst, wenn `werkbank::schirm(&e)` mindestens `oberflaeche::FASSUNG` nennt, und
+  immer mit `ersatz`: das Handy und ältere Hosts zeigen nur den Ersatz. Das Modul muss mit dem Ersatz bedienbar bleiben.
 - Schreib für beide Fälle einen Test: ohne `schirm` steht `"ansicht"` höchstens auf 3, nach `schirm` auf der Fassung, die du zeigst (6, 7, 8, 9 oder 10).
 - Das Aussehen eines Videos (`medien::bild()` an `video` oder `buehne`: Farbe, Unschärfe, Vignette, Ausschnitt) gibt es ab `ansicht` ≥ 10 (`medien::FASSUNG_BILD`); vorher dasselbe Video ohne `bild`.
 - Den **Baukasten** (Fassung 11) zeigst du erst, wenn `baukasten::host_kann(schirm)` ja sagt; vorher die einfache
@@ -313,6 +317,35 @@ den Arten, die es dort zeigt: `text`, `knopf`, `gruppe`, `kachel`, `formular`, `
 `auswahl`, `schalter`. Alles andere gibt es nur am PC. Dazu `"auffrischen": true`, wenn das Modul bei `takt` nur neu lädt,
 was es zeigt; dann hält sich die offene Ansicht am Handy selbst aktuell.
 
+## Eigene Oberfläche (`ui/`)
+
+Nur wenn der Baukasten wirklich nicht reicht (eigene Zeichnung, dichte Tabelle, Ziehen und Ablegen). Sonst bleibt es bei
+der Ansicht: sie läuft überall, auch am Handy.
+
+1. Kopiere den Ordner `oberflaeche/` aus dem SDK als `ui/` ins Modul (neben `jhmod.json`). Er enthält `index.html`,
+   `app.js`, `stil.css` und die Brücke `jhmod-ui.js`; `jhmod-ui.js` änderst du nicht.
+2. Trag ins Manifest `"oberflaeche": {"einstieg": "index.html", "titel": "..."}` ein.
+3. In der Ansicht: nach `schirm` ≥ 12 `oberflaeche::oberflaeche("ui", titel, daten, ersatz)`, wobei `daten` alles enthält, was
+   die Oberfläche zeigt, und `ersatz` dieselbe Bedienung aus gewöhnlichen Elementen. Gefährliche Knöpfe gehören in den
+   Ersatz (Stil `gefahr`): der Host fragt dann auch nach, wenn die Oberfläche sie schickt.
+4. In `app.js`: `verbinden({ bereit, daten })` zeichnet die Daten, `ui.knopf(id)`, `ui.eingabe(id, wert)`,
+   `ui.formular(id, werte)` schicken dieselben Ereignisse wie die Ansicht, `ui.melden(name, daten)` eine eigene Meldung
+   (kommt als `oberflaeche::Meldung`), `ui.werkzeug(name, args)` ruft ein Werkzeug mit den Rechten des Moduls.
+5. Packen wie immer mit `werkzeuge/packen.mjs`: die Dateien unter `ui/` kommen ins `.wasm` und stehen unter demselben
+   Abdruck. `node werkzeuge/oberflaeche.mjs .` zeigt vorher, ob alles passt.
+
+Was die Oberfläche **nicht** kann: kein Netz (auch nicht zu `origins`), nichts von außen laden, keine Inline-Skripte,
+keine Fenster, keine Downloads, keine Kamera, kein Mikrofon. Netz und Daten gehen nur über das Modul oder ein Werkzeug.
+Den Zustand hält das Modul, die Oberfläche zeichnet nur. Farben kommen vom Host als CSS-Variablen `--jd-*`; nicht jede ist gesetzt, darum Ersatzfarben mit `light-dark()` wie in
+`oberflaeche/stil.css`.
+
+| Grenze der Oberfläche | Wert im Vertrag |
+|---|---|
+| Dateien | `oberflaeche.dateienMax` |
+| Bytes je Datei / zusammen | `oberflaeche.dateiMaxBytes` / `oberflaeche.gesamtMaxBytes` |
+| Endungen | `oberflaeche.endungen` |
+| Nachrichten je Sekunde | `oberflaeche.bruecke.grenzen.nachrichtenJeSekunde` |
+
 ## Speicher, Netz, Zufall
 
 ```rust
@@ -337,7 +370,7 @@ let id = zufall::bytes(16)?;                       // nur ABI 5 mit Fähigkeit z
 ## Manifest `jhmod.json`
 
 Kein anderes Feld ist erlaubt; ein unbekanntes Feld lässt die Paketprüfung des Hosts scheitern.
-Ältere Hosts kennen neuere Felder nicht (etwa `faehigkeiten`, `fernbedienung`, `grenzen`, `cdp`, `profile`, `bietet`)
+Ältere Hosts kennen neuere Felder nicht (etwa `faehigkeiten`, `fernbedienung`, `grenzen`, `cdp`, `profile`, `bietet`, `symbol`, `widget`, `menue`)
 und weisen das Paket dann ab: nimm sie nur auf, wenn das Modul sie wirklich braucht, und sag dem Menschen, dass es
 einen neueren Host verlangt.
 
@@ -351,6 +384,9 @@ einen neueren Host verlangt.
 | `abi` | ja | `3`, `4` oder `5`, gleich wie `abi = …` in `jhmod_modul!` |
 | `titel` | nein | Anzeigename, 1 bis 80 Zeichen |
 | `beschreibung` | nein | ein bis zwei Sätze, höchstens 500 Zeichen |
+| `symbol` | nein | Symbol in Leiste, Desktop und am Handy: ein Name aus dem Symbolsatz (`jhmod-modul/symbol.json`, `satz`, etwa `"film"`, `"stern"`, `"zahnrad"`) oder ein quadratisches PNG/WebP als `data:image/png;base64,…` (Grenzen dort unter `bild`). Kein SVG, kein HTML, keine Adresse; `werkzeuge/packen.mjs` prüft es mit `werkzeuge/symbol.mjs`. Braucht einen Host, der das Feld kennt; ohne Feld zeigt er zwei Buchstaben |
+| `widget` | nein | Kleine Ansicht auf dem Desktop des Hosts (Ansicht 13): `{"groessen": ["2x1"], "vorgabe": "2x1"}`, Größen nur aus `jhmod-modul/widget.json` (`1x1`, `2x1`, `2x2`). Das Modul antwortet auf das Ereignis `widget` in `fn widget` (`docs/ANSICHT.md`, Fassung 13); `werkzeuge/packen.mjs` prüft es mit `werkzeuge/widget.mjs` |
+| `menue` | nein | Rechtsklick-Menü des Moduls an Leiste, Desktop, Kachel und Handy (langes Drücken): Liste von `{"id", "text", "symbol"?, "kuerzel"?, "aus"?, "eintraege"?}` oder `{"trenner": true}`; `symbol` ist ein Name aus `jhmod-modul/symbol.json`, `aus` ein Satz, warum der Eintrag gerade nichts tut. Grenzen nur aus `jhmod-modul/menue.json`. Ein Klick kommt als Ereignis `{"art": "menue", "eintrag": id}` an, in Rust `menue::wahl(&e)`; `werkzeuge/packen.mjs` prüft es mit `werkzeuge/menue.mjs` |
 | `werkzeuge` | ja | Namen der Werkzeuge des Hosts, die das Modul ruft (klein, `a-z0-9_`, beginnt mit Buchstaben); `[]`, wenn keine |
 | `origins` | ja | beantragte Netz-Origins: nur `https://host` oder `https://host:port`, ohne Pfad und ohne Platzhalter; `[]` ohne Netz |
 | `job` | ja | `{"klasse": "kurz"}` für ein Modul mit Fenster; `"lang"` für Arbeit ohne Fenster, dann optional `zeitplan` (`intervall_sekunden` ab 60, `tageszeiten` wie `"07:30"`, `wochentage` `mo` … `so`), `lease_sekunden` ab 30, `heartbeat_sekunden` ab 5 |
@@ -366,6 +402,7 @@ einen neueren Host verlangt.
 | `cdp` | nein | Seiten, an die das Modul über seine eigenen Profile Befehle schicken will: `{"origins": [...]}`, nur `https://host`, mindestens eine; verlangt die Fähigkeit `cdp` (ab ABI 5). Profil und Sitzung hält `jhmod_modul::profil::Sitzung`: nie selbst nachbauen |
 | `profile` | nein | `{"hoechstens": n}`, wie viele eigene Profile das Modul haben darf, 1 bis 5 (Vorgabe 1); eine Anforderung, kein Recht |
 | `nutzerbild` | nein | `{"kategorien": [...], "zweck": "..."}`: wonach aus „Über mich“ das Modul fragt und wofür (eine Zeile, höchstens 200 Zeichen, liest der Mensch vor jeder Freigabe); verlangt die Fähigkeit `nutzerbild` (ab ABI 5). Nur das Nötigste erbitten: jeder Eintrag bleibt privat, bis der Mensch ihn einzeln freigibt. Lesen mit `jhmod_modul::nutzerbild` |
+| `oberflaeche` | nein | `{"einstieg": "index.html", "titel": "..."}`: das Modul bringt eine eigene Web-Oberfläche im Ordner `ui/` mit; `einstieg` ist eine `.html`-Datei darin (Vorgabe `index.html`), `titel` 1 bis 80 Zeichen. Siehe „Eigene Oberfläche“ |
 | `bietet` | nein | Namen von Werkzeugen, die das Modul Agenten und anderen Modulen anbietet; beginnen mit der Modulkennung (`-` als `_`). Ein Ruf kommt als `Ereignis::Eingabe` (`id` = Werkzeug), die Antwort gibt `angebot::antworten`, gerufen nur bei einer `id` aus `bietet` (kein Bedienelement der Ansicht darf so heißen, sonst weist der Host die Ansicht ab); Weiterleitung und Freigabe liegen beim Host |
 | `braucht_module` | nein | Schnittstellen anderer Module, auf denen das Modul aufbaut: je `schnittstelle` (`"wetter/1"`), `ab` (kleinster Stand), `pflicht`, `werkzeuge` (jedes, das gerufen wird), `wofuer`; verlangt `modul_rufen` unter `werkzeuge`. Siehe „Auf einem anderen Modul aufbauen“ |
 
@@ -651,7 +688,10 @@ stehen oben in `docs/WERKZEUGE.md`. Zeig `message` und `next` in der Ansicht, wi
 keinen Umweg. Am PC läuft das Modul im Hauptfenster von Jihad; am Handy führt Jihad es selbst aus. Ohne `fernbedienung`
 im Manifest bleibt es dort unsichtbar; die Ansicht wird auf die Arten aus `fernbedienung.arten` gekürzt. Am Handy gibt es
 kein `schirm` und kein Netz, nur Werkzeuge mit `laeufer` unter `wo` (andere: `werkzeug_unbekannt`), und manches Werkzeug
-fragt den Menschen vorher noch einmal. Probiere das mit `--handy`.
+fragt den Menschen vorher noch einmal. Probiere das mit `--handy`. Gleich nach `start` sagt Jihad dort mit `ziel`
+(`ziel::ziel(&e)`), wohin die Ansicht geht und ob der Weg Ende-zu-Ende verschlüsselt ist. Sagt `Ziel::inhalte()` nein,
+zeigt das Modul keine Inhalte von Unterhaltungen (Namen, Nachrichten, Fragen von Kunden) und bietet kein Feld an, in das
+jemand solche Inhalte schreibt: nur Stand und Zähler. Merk dir das im Zustand und schreib einen Test dafür.
 
 **Wo ein Werkzeug geht, steht unter `wo`.** `hauptfenster` heißt: im Hauptfenster am PC; `laeufer` heißt: dort, wo
 Jihad das Modul selbst ausführt (Handy und Rufe auf `bietet`). Ein Werkzeug nur mit `laeufer` (etwa `abschrift_audio`)

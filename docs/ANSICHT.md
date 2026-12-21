@@ -1,8 +1,9 @@
-# Ansicht v1 bis v11
+# Ansicht v1 bis v13
 
 Ein Modul zeigt nichts selbst. Nach jedem Ereignis liefert es seine Ansicht als JSON mit festem Wortschatz; der
 Host prüft sie und baut sie aus Text zusammen. Freies HTML, Skripte und Stile gibt es nicht; Bilder und Videos nur in
-Fassung 3 und nur über Handles des Hosts. Die Bauer im
+Fassung 3 und nur über Handles des Hosts. Wer mehr braucht, bringt ab Fassung 12 eine eigene, abgeschottete
+Web-Oberfläche mit (siehe [OBERFLAECHE.md](OBERFLAECHE.md)). Die Bauer im
 Modul [`jhmod_modul::ansicht`](../jhmod-modul/src/ansicht.rs) erzeugen genau diesen Wortschatz.
 
 ```json
@@ -25,6 +26,7 @@ Umlauf ist neu: verlass dich ohne weitere Auskunft nur auf Fassung 1 bis 3.
 | `figur` mit `werte` | 9 | weist ab | erst nach `schirm` mit `ansicht` ≥ 9 nennen, vorher die Figur ohne `werte` |
 | `video`/`buehne` mit `bild` | 10 | weist ab | erst nach `schirm` mit `ansicht` ≥ 10 nennen, vorher ohne `bild` |
 | Baukasten (Rahmen, Layout, Tabelle, Liste, Zustände, Knopf-Felder) | 11 | weist ab | erst nach `schirm` mit `ansicht` ≥ 11 (`baukasten::host_kann`), vorher die einfache Ansicht |
+| Wurzelfeld `widget` | 13 | fragt nie danach | nur als Antwort auf das Ereignis `widget`, siehe unten |
 
 Das Ereignis `schirm` nennt die höchste Fassung des Hosts. Es kommt nach `start` und nur von Hosts, die mindestens
 Fassung 6 zeichnen. Kommt es nicht, bleib bei der einfachen Ansicht: das Modul muss auch so nutzbar sein.
@@ -411,6 +413,65 @@ nach der Verzögerung aus dem Design, beim Fokus und bei langem Antippen. Die Ze
   `stil: gefahr` mit `nachfrage`, für leere Tabellen und Listen `leer` mit dem nächsten Schritt.
 - `Ansicht::wert()` und `Oberflaeche::wert()` schreiben 11, sobald etwas davon vorkommt (`baukasten::fassung`).
 
+## Fassung 12: eigene Oberfläche
+
+`"ansicht": 12` erlaubt die Art `oberflaeche`: die eigene Web-Oberfläche des Moduls aus seinem Ordner `ui/`
+(HTML, CSS, JavaScript). Der Host zeigt sie auf einem eigenen Ursprung, ohne Netz und ohne Zugriff auf irgendetwas
+außerhalb; sie spricht nur über die Brücke mit dem Host. Wie man sie baut und was sie darf: [OBERFLAECHE.md](OBERFLAECHE.md).
+
+```json
+{"art":"oberflaeche","id":"ui","titel":"Zähler","daten":{"eintraege":[{"nr":1,"name":"Erster","stand":2}]},
+ "ersatz":[{"art":"gruppe","id":"liste","titel":"Einträge","zu":false,"knoepfe":[],"inhalt":[]}]}
+```
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `id` | ja | Kennung wie bei jedem Element |
+| `titel` | nein | Name der Oberfläche für Vorleser; leer heißt: der Titel aus `jhmod.json` (`oberflaeche.titel`) |
+| `daten` | nein | ein beliebiger JSON-Wert; der Host reicht ihn unverändert an die Oberfläche (`bereit`, `daten`). Ändert sich zwischen zwei Ansichten nur `daten`, lädt die Oberfläche nicht neu |
+| `ersatz` | nein | gewöhnliche Elemente (keine zweite `oberflaeche`). Der Host zeigt sie, wo die Oberfläche nicht laufen kann: am Handy, in einem Host ohne Oberflächen, nach einer Sperre |
+
+- Höchstens eine `oberflaeche` je Ansicht. Die ganze Ansicht samt `daten` bleibt unter `ansichtMaxBytes`.
+- Knöpfe mit Stil `gefahr`, die im `ersatz` oder sonst in der Ansicht stehen, fragt der Host auch dann nach, wenn die
+  Oberfläche sie schickt. Gefährliches gehört also als Knopf in die Ansicht, nicht nur in die Oberfläche.
+- Erst nennen, wenn `schirm` mindestens 12 meldet (`oberflaeche::FASSUNG`); vorher dieselbe Ansicht ohne die Oberfläche.
+- Bauer: `oberflaeche::oberflaeche(id, titel, daten, ersatz)`. Meldungen der Oberfläche: `oberflaeche::Meldung::aus(&e)`.
+
+## Fassung 13: Widget
+
+Ein Widget ist eine kleine Ansicht des Moduls auf dem Desktop des Hosts, in fester Größe. Das Modul erklärt es im Manifest:
+
+```json
+"widget": { "groessen": ["1x1", "2x1"], "vorgabe": "2x1" }
+```
+
+Der Host startet dafür eine **eigene Sitzung** neben der großen Ansicht, nur solange der Desktop offen ist, und sendet das
+Ereignis `widget` mit der Größe (`{"art":"widget","groesse":"2x1"}`): beim Zeigen und danach alle `taktSekunden`
+(`jhmod-modul/widget.json`). Ein `takt` kommt in dieser Sitzung nicht. Das Modul antwortet mit einer Ansicht mit
+Wurzelfeld `widget`:
+
+```json
+{"ansicht":13,"widget":{"groesse":"2x1"},"titel":"Zum Freigeben","inhalt":[{"art":"text","text":"2 Clips warten","ton":"normal"}]}
+```
+
+- Größen und ihre Grenzen stehen nur in `jhmod-modul/widget.json`: `1x1`, `2x1`, `2x2` (Spalten x Zeilen), je Größe
+  `elementeMax`; dazu `arten` (heute `text`, `marke`, `hinweis`, `knopf`, `kachel`, `bild`), `tiefeMax` und
+  `textMax`. Kein `leiste`, kein `dialog`. `werkzeuge/widget.mjs` prüft Manifest-Feld und Antwort.
+- Gleicher Wortschatz wie die Ansicht, gleich geprüft, gleich gebaut (nur Text, `createElement`). Knöpfe melden dieselben
+  Ereignisse wie in der großen Ansicht (`knopf` mit der `id`); danach fragt der Host gleich wieder nach dem Widget.
+  Ein Klick auf das Widget selbst öffnet beim Host die große Ansicht.
+- Bei `widget` nur lesen und zeigen, was schon da ist: das Ereignis kommt oft. Wer dabei rechnen müsste, zeigt den letzten
+  Stand und einen Knopf.
+- Die Widget-Sitzung ist eine **zweite Instanz** des Moduls mit demselben Speicher (`jhmod.speicher`). Sie liest den
+  Stand bei jeder Anfrage neu und schreibt nichts, was die große Sitzung auch schreibt: sonst überschreibt ein alter Stand
+  einen neuen. Sie startet keine Läufe und sendet nichts; das tun große Sitzung und Zeitplan. Auf Knöpfe und
+  andere Ereignisse antwortet sie darum am besten gar nicht.
+- Rust: `impl Modul` mit `fn widget(&self, groesse: widget::Groesse) -> Option<widget::Widget>`; der Bauer
+  `widget::Widget::neu(groesse, titel).mit(element)`. Ohne die Methode (Vorgabe `None`) bekommt der Host die große
+  Ansicht und zeigt statt des Widgets einen Satz.
+- Ein älterer Host kennt das Manifest-Feld nicht und weist das Paket ab (siehe Bauplan); einer, der das Feld kennt, aber
+  Fassung 13 nicht zeichnet, sendet `widget` nie. Das Modul muss ohne Widget voll nutzbar sein.
+
 ## Handy (Fernbedienung)
 
 Ein Modul erklärt im Manifest mit `fernbedienung: {"arten": [...], "auffrischen": true}`, dass es eine Handy-Ansicht hat. Ohne das Feld
@@ -427,6 +488,7 @@ bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
   `spalten`, `raster`, `teiler` und `knopfgruppe` lösen sich in ihre Kinder auf, `avatar` fällt weg. Navigation und
   Hauptaktionen kommen in die Leiste, Meldungen als Hinweise nach oben; ein Menü wird zu einzelnen Knöpfen, `grund` zur
   Hilfe. `arten` im Manifest nennt dafür die Arten, die am Handy ankommen (etwa `kachel`, `gruppe`).
+- Statt einer `oberflaeche` zeigt das Handy ihren `ersatz` und dazu den Satz „Eigene Oberfläche: öffnet am PC.“
 - Passt eine Ansicht nicht auf das Handy (etwa 12 KB), fällt hinten weg, was zu viel ist, mit einem Satz dazu. Das Wichtige
   gehört nach vorn.
 - Kein Knopf trägt die Modul-ID als `id`: am Handy heißt das „Ansicht öffnen“ und kommt nicht als `knopf` an.
@@ -440,6 +502,11 @@ bleibt das Modul für das Handy unsichtbar; auf dem PC ändert sich nichts.
   neue Ansicht zurück.
 - Ein Knopf mit Stil `gefahr` verlangt `nachfrage`, auch auf dem Handy; der Mensch bejaht sie dort, bevor das
   Ereignis geht.
+- **Inhalte nur über einen sicheren Weg:** Gleich nach `start` (und wenn es sich ändert) schickt der Host am Handy das
+  Ereignis `{"art":"ziel","geraet":"handy","endeZuEnde":false}` (Leser `ziel::ziel(&e)`). `endeZuEnde` sagt, ob niemand
+  zwischen Host und Handy (Tunnel, Relais) mitlesen kann. Solange es nicht `true` ist, zeigt das Modul dort keine Inhalte
+  von Unterhaltungen (Namen, Nachrichten, Fragen von Kunden) und nimmt keine an, sondern nur Stand, Zähler und was zu
+  tun ist. Am PC kommt kein `ziel`; ein älterer Host schickt es nie.
 - Das Feld gibt keine Rechte. Ob das Handy ein Modul bedienen darf, entscheidet allein ein Mensch am Host;
   Werkzeuge, die etwas weitergeben, laufen dort über die Bestätigung.
 

@@ -22,8 +22,16 @@ pub const ABLAGE_BESITZER: &str = "jhmod.profil-von.";
 /// Name des Vorgabe-Kontos ([`Sitzung::neu`]) in der Rueckwaerts-Zuordnung.
 pub const VORGABE_KONTO: &str = "-";
 
-/// Codes, bei denen die Sitzung nicht mehr gilt und einmal neu geoeffnet wird.
-const SITZUNG_WEG: &[&str] = &["sitzung_ki_getrennt", "sitzung_unbekannt", "run_inactive"];
+/// Codes, bei denen die Sitzung nicht mehr gilt und einmal neu geoeffnet wird. `sitzung_cdp_origin_verlassen`: die Seite
+/// hatte die Origins des Moduls verlassen, der Host hat die Sitzung darum beendet.
+const SITZUNG_WEG: &[&str] =
+    &["sitzung_ki_getrennt", "sitzung_unbekannt", "run_inactive", "sitzung_cdp_origin_verlassen"];
+
+/// Code des Hosts, solange die Seite noch leer ist (`about:blank` nach `profile_open`): nur `Page.navigate` geht dort.
+pub const SEITE_LEER: &str = "cdp_seite_leer";
+
+/// So lange (Sekunden) wartet die Startnavigation hoechstens, bis die Seite geladen ist.
+const LADEFRIST_SEKUNDEN: u64 = 20;
 
 /// Code der Abweisung, solange das eigene Profil dem Modul noch nicht gegeben ist.
 pub const WARTET: &str = "profil_wartet_auf_freigabe";
@@ -38,6 +46,7 @@ pub struct Sitzung {
     profil: Option<String>,
     lauf: Option<String>,
     anlegeversuche: u8,
+    start: Option<String>,
 }
 
 impl Sitzung {
@@ -56,6 +65,14 @@ impl Sitzung {
             return Self::neu();
         }
         Self { konto: Some(konto.to_string()), ..Self::default() }
+    }
+
+    /// Die Adresse, auf die eine leere Sitzung geht (eine Origin aus `cdp.origins` des Manifests). Der Host oeffnet das
+    /// Fenster leer (`about:blank`) und weist dort alles ausser `Page.navigate` mit `cdp_seite_leer` ab; dann navigiert
+    /// `senden` einmal hierher und schickt das Buendel noch einmal. Ohne Startadresse kommt die Abweisung zurueck.
+    pub fn mit_start(mut self, adresse: &str) -> Self {
+        self.start = Some(adresse.to_string()).filter(|a| !a.is_empty());
+        self
     }
 
     /// Das Konto dieser Sitzung; `None` beim Vorgabe-Konto.
@@ -96,7 +113,16 @@ impl Sitzung {
 
     /// Schickt die Schritte an die Seite des eigenen Profils. `ziel` ist ein Satz fuer den Menschen, wozu das Profil
     /// offen ist. Gilt die Sitzung nicht mehr, wird sie einmal neu geoeffnet und der Ruf wiederholt.
+    ///
+    /// Ohne Schritte sorgt es nur fuer Profil und Sitzung und schickt nichts: der Host wiese ein leeres `cdp_senden` ab
+    /// (`cdp_schritt_ungueltig`). Die Antwort ist dann `{"ok":true,"ergebnisse":[]}` oder die Abweisung beim Oeffnen.
     pub fn senden(&mut self, ziel: &str, schritte: &[Value]) -> Antwort {
+        if schritte.is_empty() {
+            return match self.sichern(ziel) {
+                Ok(()) => Antwort::Ok(json!({ "ok": true, "ergebnisse": [] })),
+                Err(a) => a,
+            };
+        }
         for versuch in 0..2 {
             if let Err(a) = self.sichern(ziel) {
                 return a;
@@ -105,6 +131,10 @@ impl Sitzung {
             match &antwort {
                 Antwort::Abgewiesen { code, .. } if versuch == 0 && SITZUNG_WEG.contains(&code.as_str()) => {
                     self.lauf = None
+                }
+                // Die Seite ist noch leer (etwa eine uebernommene Sitzung): einmal zur Startadresse, dann noch einmal.
+                Antwort::Abgewiesen { code, .. } if versuch == 0 && code == SEITE_LEER && self.start.is_some() => {
+                    self.starten();
                 }
                 _ => return antwort,
             }
@@ -180,6 +210,8 @@ impl Sitzung {
         }
         match werkzeug("profile_open", &json!({ "profile": self.profil, "goal": ziel })) {
             Antwort::Ok(v) => match v["runId"].as_str() {
+                // Zur Startadresse erst, wenn der Host die Seite leer nennt (cdp_seite_leer in senden): ein Buendel, das
+                // selbst mit Page.navigate beginnt, kommt so ohne Umweg an.
                 Some(lauf) => {
                     self.lauf = Some(lauf.to_string());
                     Ok(())
@@ -188,6 +220,16 @@ impl Sitzung {
             },
             andere => Err(andere),
         }
+    }
+
+    /// Fuehrt die leere Seite zur Startadresse und wartet, bis sie geladen ist. Was der Host dazu sagt, zeigt der naechste Ruf.
+    fn starten(&mut self) {
+        let Some(start) = self.start.clone() else { return };
+        let schritte = json!([
+            { "methode": "Page.navigate", "params": { "url": start } },
+            { "warten_bis": { "ausdruck": "document.readyState !== 'loading' && location.protocol === 'https:'", "frist": LADEFRIST_SEKUNDEN } },
+        ]);
+        let _ = werkzeug("cdp_senden", &json!({ "runId": self.lauf, "schritte": schritte }));
     }
 
     /// Legt das eigene Profil an; die Grenze `profile.hoechstens` prueft der Host.
@@ -246,6 +288,9 @@ mod tests {
         lauf: Option<String>,
         geoeffnet: u32,
         rufe: Vec<String>,
+        leer: bool,
+        leer_beim_oeffnen: bool,
+        navigiert: Vec<String>,
     }
 
     fn host() -> Rc<RefCell<Host>> {
@@ -279,10 +324,19 @@ mod tests {
                     h.geoeffnet += 1;
                     let lauf = format!("lauf{}", h.geoeffnet);
                     h.lauf = Some(lauf.clone());
+                    // Wie der Host: das Fenster beginnt leer.
+                    h.leer = h.leer_beim_oeffnen;
                     json!({ "ok": true, "ergebnis": { "runId": lauf, "startPath": "/" } })
                 }
-                "cdp_senden" => match (&h.lauf, args["runId"].as_str()) {
+                "cdp_senden" => match (h.lauf.clone(), args["runId"].as_str()) {
                     (Some(l), Some(r)) if l == r => {
+                        let erst = &args["schritte"][0];
+                        if erst["methode"] == "Page.navigate" {
+                            h.leer = false;
+                            h.navigiert.push(erst["params"]["url"].as_str().unwrap_or_default().to_string());
+                        } else if h.leer {
+                            return nein(SEITE_LEER);
+                        }
                         json!({ "ok": true, "ergebnis": { "ok": true, "ergebnisse": [1] } })
                     }
                     _ => nein("sitzung_ki_getrennt"),
@@ -329,6 +383,54 @@ mod tests {
         assert!(s.offen());
         assert_eq!(code(&s.senden("lesen", &[json!({})])), "ok");
         assert_eq!(h.borrow().geoeffnet, 1);
+    }
+
+    // Befund B1 (wa-kette): nach profile_open steht das Fenster auf about:blank; ohne Startadresse bleibt jeder Ruf dort.
+    #[test]
+    fn mit_startadresse_geht_eine_frische_sitzung_zuerst_dorthin() {
+        let h = host();
+        {
+            let mut h = h.borrow_mut();
+            h.profil = Some("p1".into());
+            h.gegeben = true;
+            h.leer_beim_oeffnen = true;
+        }
+        let mut s = Sitzung::neu().mit_start("https://web.whatsapp.com/");
+        assert_eq!(code(&s.senden("lesen", &[json!({ "methode": "Runtime.evaluate" })])), "ok");
+        assert_eq!(h.borrow().navigiert, vec!["https://web.whatsapp.com/"]);
+        // Eine Sitzung auf leerer Seite (uebernommen): cdp_seite_leer fuehrt einmal zur Startadresse, dann geht der Ruf.
+        h.borrow_mut().leer = true;
+        assert_eq!(code(&s.senden("lesen", &[json!({ "methode": "Runtime.evaluate" })])), "ok");
+        assert_eq!(h.borrow().navigiert.len(), 2);
+        assert_eq!(h.borrow().geoeffnet, 1);
+        // Ohne Startadresse kommt die Abweisung des Hosts unveraendert zurueck.
+        let h2 = host();
+        {
+            let mut h = h2.borrow_mut();
+            h.profil = Some("p1".into());
+            h.gegeben = true;
+            h.leer_beim_oeffnen = true;
+        }
+        let mut ohne = Sitzung::neu();
+        assert_eq!(code(&ohne.senden("lesen", &[json!({ "methode": "Runtime.evaluate" })])), SEITE_LEER);
+        assert!(h2.borrow().navigiert.is_empty());
+    }
+
+    // Befund B8 (wa-kette): ein leeres Buendel ging als cdp_senden mit schritte: [] hinaus und wurde abgewiesen.
+    #[test]
+    fn ein_leeres_buendel_oeffnet_nur_die_sitzung_und_schickt_nichts() {
+        let h = host();
+        let mut s = Sitzung::neu();
+        assert_eq!(code(&s.senden("lesen", &[])), WARTET, "ohne Profil wartet es wie sonst");
+        h.borrow_mut().gegeben = true;
+        assert_eq!(code(&s.senden("lesen", &[])), "ok");
+        assert!(s.offen());
+        assert!(!h.borrow().rufe.iter().any(|r| r == "cdp_senden"), "{:?}", h.borrow().rufe);
+    }
+
+    #[test]
+    fn hat_der_host_die_sitzung_wegen_verlassener_origin_beendet_wird_sie_neu_geoeffnet() {
+        assert!(SITZUNG_WEG.contains(&"sitzung_cdp_origin_verlassen"));
     }
 
     #[test]

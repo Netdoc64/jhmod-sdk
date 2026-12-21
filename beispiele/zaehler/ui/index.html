@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Zaehler</title>
+  <link rel="stylesheet" href="stil.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <p id="stand" class="leise" role="status">Verbinde mit dem Modul …</p>
+    <ul id="liste"></ul>
+    <p id="leer" class="leise" hidden>Keine Eintraege. Mit „Neuer Eintrag“ oben anlegen.</p>
+  </main>
+  <template id="zeile">
+    <li>
+      <input class="name" aria-label="Name, Enter benennt um" maxlength="80">
+      <output class="zahl" aria-label="Stand"></output>
+      <button class="minus" title="Eins weniger">−1</button>
+      <button class="plus" title="Eins mehr">+1</button>
+      <button class="weg gefahr" title="Eintrag entfernen (fragt nach)">Entfernen</button>
+    </li>
+  </template>
+</body>
+</html>

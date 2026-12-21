@@ -1423,7 +1423,7 @@ mod tests {
         for a in ARTEN {
             assert_eq!(v["nurAbFassung"][a], json!(FASSUNG_BAUKASTEN), "{a}");
         }
-        assert_eq!(v["ansicht"], json!(FASSUNG_BAUKASTEN));
+        assert!(v["ansicht"].as_u64().unwrap() >= u64::from(FASSUNG_BAUKASTEN), "der Host kennt den Baukasten");
     }
 
     #[test]
@@ -1501,7 +1501,7 @@ mod tests {
                 .wert(),
         );
         let v = o.wert();
-        assert_eq!(v["ansicht"], json!(FASSUNG_BAUKASTEN));
+        assert!(v["ansicht"].as_u64().unwrap() >= u64::from(FASSUNG_BAUKASTEN), "der Host kennt den Baukasten");
         assert_eq!(v["kopf"]["pfad"][1], json!({ "text": "Talk" }));
         assert_eq!(v["navigation"]["punkte"][1]["zahl"], "3");
         assert_eq!(v["dialog"]["ton"], "gefahr");
@@ -1546,7 +1546,7 @@ mod tests {
         }
         assert_eq!(__wert(&M(false))["ansicht"], json!(1));
         let v = __wert(&M(true));
-        assert_eq!(v["ansicht"], json!(FASSUNG_BAUKASTEN));
+        assert!(v["ansicht"].as_u64().unwrap() >= u64::from(FASSUNG_BAUKASTEN), "der Host kennt den Baukasten");
         assert_eq!(v["titel"], "voll");
         assert_eq!(v["meldungen"][0]["text"], "Hallo");
     }

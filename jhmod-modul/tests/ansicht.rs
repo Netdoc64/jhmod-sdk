@@ -14,8 +14,10 @@ use jhmod_modul::bild::{self, bild};
 use jhmod_modul::figur::{self, figur};
 use jhmod_modul::graph::{self, graph, knoten};
 use jhmod_modul::medien::{self, *};
+use jhmod_modul::oberflaeche::{self, oberflaeche};
 use jhmod_modul::rahmen::{self, rahmen};
 use jhmod_modul::werkbank::{self, Tat};
+use jhmod_modul::widget;
 use jhmod_modul::{json, Ereignis, Value, VERTRAG};
 
 fn vertrag() -> Value {
@@ -94,6 +96,12 @@ fn beispiel() -> Ansicht {
             .geste("winken")
             .wert(),
     );
+    a.inhalt.push(oberflaeche(
+        "ui",
+        "Eigene Oberflaeche",
+        json!({ "stand": 3, "liste": ["a", "b"] }),
+        vec![text("Stand: 3", Ton::Normal), knopf("ui:plus", "Plus").wert()],
+    ));
     a.dialog = Some(dialog(
         "Bearbeiten",
         vec![formular("f1", &felder, &[knopf("speichern", "Speichern").haupt()])],
@@ -917,6 +925,40 @@ fn figurstand_wie_im_vertrag() {
         json!({"art":"bildklick","id":"fig","zustand":"bereit"}),
     ] {
         assert_eq!(figur::Figurstand::aus_json(&schlecht), None, "{schlecht}");
+    }
+}
+
+#[test]
+fn oberflaeche_ab_fassung_12() {
+    let v = vertrag();
+    assert_eq!(v["nurAbFassung"]["oberflaeche"], json!(oberflaeche::FASSUNG), "oberflaeche gilt ab Fassung 12");
+    const { assert!(oberflaeche::FASSUNG < widget::FASSUNG, "Widget (13) kam nach der Web-Oberflaeche (12)") };
+    assert_eq!(v["ansicht"], json!(widget::FASSUNG), "hoechste Fassung ist die des Widgets; eine neue hebt beides mit");
+    assert_eq!(namen(&v["elemente"]["oberflaeche"]), vec!["art", "id", "titel", "daten", "ersatz"]);
+    assert_eq!(namen(&v["oberflaecheEreignisse"]["oberflaeche"]), vec!["art", "name", "daten"]);
+    assert_eq!(v["oberflaeche"]["abschnitt"], json!(oberflaeche::ABSCHNITT));
+
+    let mut a = Ansicht::neu("O");
+    a.inhalt.push(text("ohne", Ton::Normal));
+    assert_eq!(a.wert()["ansicht"], json!(1));
+    a.inhalt.push(gruppe("g", "G", false, None, &[], vec![oberflaeche("ui", "UI", json!(null), vec![])]));
+    assert_eq!(a.wert()["ansicht"], json!(oberflaeche::FASSUNG), "auch in einer Gruppe");
+}
+
+#[test]
+fn oberflaeche_meldung_lesen() {
+    let ev = Ereignis::aus_json(json!({ "art": "oberflaeche", "name": "gewaehlt", "daten": { "zeile": 2 } }));
+    let m = oberflaeche::Meldung::aus(&ev).unwrap();
+    assert_eq!(m.name, "gewaehlt");
+    assert_eq!(m.daten["zeile"], json!(2));
+    let ohne = Ereignis::aus_json(json!({ "art": "oberflaeche", "name": "leer" }));
+    assert_eq!(oberflaeche::Meldung::aus(&ohne).unwrap().daten, &Value::Null);
+    for schlecht in [
+        json!({ "art": "knopf", "id": "x" }),
+        json!({ "art": "oberflaeche" }),
+        json!({ "art": "oberflaeche", "name": 3 }),
+    ] {
+        assert_eq!(oberflaeche::Meldung::aus_json(&schlecht), None, "{schlecht}");
     }
 }
 

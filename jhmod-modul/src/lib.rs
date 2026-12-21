@@ -59,14 +59,17 @@ pub mod baukasten;
 pub mod bild;
 pub mod denker;
 pub mod figur;
+pub mod flow;
 pub mod graph;
 pub mod http;
 pub mod kanal;
 pub mod ki;
 pub mod medien;
+pub mod menue;
 #[cfg(feature = "moduldaten")]
 pub mod moduldaten;
 pub mod nutzerbild;
+pub mod oberflaeche;
 pub mod profil;
 pub mod rahmen;
 pub mod schnittstelle;
@@ -76,6 +79,8 @@ pub mod strom;
 pub mod takt;
 pub mod uhr;
 pub mod werkbank;
+pub mod widget;
+pub mod ziel;
 pub mod zufall;
 
 pub use serde_json::{json, Map, Value};
@@ -87,10 +92,10 @@ pub const ABI: i32 = 5;
 /// [`ansicht::Ansicht`] Fassung [`graph::FASSUNG`], mit einem Element aus
 /// [`medien`] Fassung [`medien::FASSUNG`], mit einem [`rahmen`] Fassung [`rahmen::FASSUNG`], mit einem [`bild`] Fassung [`bild::FASSUNG`],
 /// mit einer [`werkbank`] Fassung [`werkbank::FASSUNG`] oder [`werkbank::FASSUNG_BESCHREIBEN`], mit einer [`figur`] Fassung
-/// [`figur::FASSUNG`].
+/// [`figur::FASSUNG`], mit einer [`oberflaeche`] Fassung [`oberflaeche::FASSUNG`].
 pub const ANSICHT: u32 = 1;
 
-/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v11 als JSON: Exporte, Importe,
+/// Der Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v12 als JSON: Exporte, Importe,
 /// Ereignisse, Grenzen und Wortschatz der Ansicht. Hosts und Werkzeuge koennen
 /// sich dagegen pruefen.
 pub const VERTRAG: &str = include_str!("../vertrag.json");
@@ -307,6 +312,12 @@ pub trait Modul {
     fn oberflaeche(&self) -> Option<baukasten::Oberflaeche> {
         None
     }
+    /// Die kleine Ansicht fuer den Desktop des Hosts (Ansicht 13), nach dem Ereignis `widget` in der verlangten Groesse.
+    /// Nur fuer Module mit Manifest-Feld `widget`; ohne Antwort (`None`) zeigt der Host einen Satz statt des Widgets.
+    fn widget(&self, groesse: widget::Groesse) -> Option<widget::Widget> {
+        let _ = groesse;
+        None
+    }
 }
 
 /// Erzeugt die Exporte: `jhmod_modul!(MeinModul, MeinModul::neu())` meldet ABI 5,
@@ -402,7 +413,7 @@ mod tests {
         let v = vertrag();
         assert_eq!(v["abi"], json!(ABI));
         assert_eq!(v["ansichtGrundfassung"], json!(ANSICHT));
-        assert_eq!(v["ansicht"], json!(baukasten::FASSUNG_BAUKASTEN));
+        assert_eq!(v["ansicht"], json!(widget::FASSUNG));
         assert_eq!(ansicht::Ansicht::neu("t").wert()["ansicht"], json!(ANSICHT));
     }
 

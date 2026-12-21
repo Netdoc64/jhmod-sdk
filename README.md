@@ -9,7 +9,8 @@ Netz und keine Dateien; was es darf, legt der Host fest.
 | Crate `jhmod-modul` (Rust) | [`jhmod-modul/`](jhmod-modul/) |
 | Vertrag, maschinenlesbar | [`jhmod-modul/vertrag.json`](jhmod-modul/vertrag.json) |
 | ABI 3 bis 5: Exporte, Importe, Ereignisse, Grenzen | [`docs/ABI3.md`](docs/ABI3.md) |
-| Ansicht v1 bis v11: Wortschatz | [`docs/ANSICHT.md`](docs/ANSICHT.md) |
+| Ansicht v1 bis v13: Wortschatz, Widget | [`docs/ANSICHT.md`](docs/ANSICHT.md) |
+| Eigene Web-Oberfläche (Ansicht 12), Vorlage | [`docs/OBERFLAECHE.md`](docs/OBERFLAECHE.md), [`oberflaeche/`](oberflaeche/) |
 | Beispielmodul | [`beispiele/zaehler/`](beispiele/zaehler/) |
 | Vorlage für ein neues Modul-Repo | [`vorlage/`](vorlage/) |
 | Bauplan für Coding-Agenten (Claude Code, Codex, Gemini CLI) | [`vorlage/AGENTS.md`](vorlage/AGENTS.md), [`AGENTS.md`](AGENTS.md) |

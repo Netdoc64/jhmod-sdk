@@ -15,7 +15,8 @@
 //   --ereignis <e>            weiteres Ereignis, mehrfach: JSON, art, art:id oder eingabe:id=wert (etwa knopf:plus)
 //   --ablauf <datei.json>     Liste von Ereignissen (JSON) nach start
 //   --knoepfe                 nach start jeden Knopf der Ansicht einmal druecken; Knoepfe eines Formulars schicken es mit Beispielwerten ab
-//   --handy                   wie der Modul-Laeufer (Handy, bietet): nur Werkzeuge mit wo laeufer, kein Netz, kein schirm
+//   --handy                   wie der Modul-Laeufer (Handy, bietet): nur Werkzeuge mit wo laeufer, kein Netz, kein schirm,
+//                             nach start das Ereignis ziel (Handy, nicht Ende-zu-Ende)
 //   --ohne-freigabe           wie direkt nach dem lokalen Laden: noch nichts freigegeben, jeder Ruf wird abgewiesen
 //   --ohne-connector          der Mensch hat dem Modul keine Connector-Faehigkeiten gegeben
 //   --zeit <ms>               Hoechstzeit je Ereignis (Vorgabe 5000)
@@ -200,7 +201,8 @@ export function ereignisLesen(text) {
 /** Saetze zu einem Ereignis, das der Vertrag so nicht kennt (fehlende Felder). */
 export function ereignisPruefen(e) {
   const alle = { ...vertrag.ereignisse, ...vertrag.medienEreignisse, ...vertrag.bildEreignisse, ...vertrag.figurEreignisse,
-    ...vertrag.werkbankEreignisse, ...vertrag.stromEreignisse, ...vertrag.seitenEreignisse };
+    ...vertrag.werkbankEreignisse, ...vertrag.stromEreignisse, ...vertrag.seitenEreignisse, ...vertrag.widgetEreignisse,
+    ...vertrag.zielEreignisse, ...vertrag.menueEreignisse };
   if (!alle[e?.art]) return [`Ereignis ${String(e?.art).slice(0, 20)} kennt der Vertrag nicht`];
   // Pflichtfelder nur fuer die Grundereignisse; Medien-, Werkbank- und andere Ereignisse tragen je nach Tat andere Felder.
   return (vertrag.ereignisse[e.art] ?? []).filter(f => !(f in e)).map(f => `Ereignis ${e.art}: Feld ${f} fehlt`);
@@ -378,6 +380,8 @@ export async function pruefen(o) {
   };
   try {
     const start = await schicken({ art: 'start' });
+    // Wie der Modul-Laeufer: am Handy gleich nach start das Ziel, ohne Ende-zu-Ende-Weg.
+    if (o.handy) await schicken({ art: 'ziel', geraet: 'handy', endeZuEnde: false });
     const folge = [...o.ereignisse];
     if (o.knoepfe && start.ansicht) folge.push(...knopfEreignisse(start.ansicht));
     if (!o.ereignisse.length && !o.knoepfe) folge.push({ art: 'takt' }, ...(o.handy ? [] : [{ art: 'schirm', ansicht: vertrag.ansicht }]));

@@ -9,5 +9,6 @@
   "werkzeuge": ["beispiel_stand"],
   "origins": [],
   "job": { "klasse": "kurz" },
+  "oberflaeche": { "einstieg": "index.html", "titel": "Zaehler" },
   "fernbedienung": { "arten": ["text", "knopf", "gruppe", "kachel", "formular"] }
 }

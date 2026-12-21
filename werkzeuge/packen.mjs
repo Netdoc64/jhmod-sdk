@@ -5,13 +5,18 @@
 //
 //   node werkzeuge/packen.mjs <ordner des moduls> <modul.wasm> <ziel.jhmod> [tag]
 //
-// Mit tag (v1.2.3) muss die Fassung im Manifest dazu passen.
+// Mit tag (v1.2.3) muss die Fassung im Manifest dazu passen. Nennt jhmod.json oberflaeche, kommen die Dateien unter
+// ui/ als Abschnitt jhmod.ui ins .wasm (oberflaeche.mjs) und stehen so unter demselben Abdruck wie der Code.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REGELN, ausPaket } from './schnittstelle.mjs';
+import { symbolPruefen } from './symbol.mjs';
+import { widgetFeldPruefen } from './widget.mjs';
+import { menueFeldPruefen } from './menue.mjs';
+import { mitOberflaeche, oberflaecheFuer } from './oberflaeche.mjs';
 
 export const FORMAT = { magic: 'JHMOD1', manifestMaxBytes: 65536, wasmMaxBytes: 16777216 };
 
@@ -22,13 +27,19 @@ export function schnittstellenAus(manifest, wasm) {
   return ausPaket(manifest, WebAssembly.Module.customSections(modul, REGELN.abschnitt).map(t => new Uint8Array(t)));
 }
 
-export function packen(manifest, wasm, tag = null) {
+/** ui: der Abschnitt aus oberflaeche.mjs oder null; er kommt ans Ende des .wasm. */
+export function packen(manifest, wasm, tag = null, ui = null) {
   if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('jhmod.json ist kein Objekt');
   if (tag !== null && tag !== `v${manifest.fassung}`) throw new Error(`Tag ${tag} passt nicht zur Fassung ${manifest.fassung} in jhmod.json`);
   // Installierte alte Pakete ohne Angabe laufen weiter und zeigen „Keine Angabe“; neue sagen, was sie brauchen.
   if (manifest.bedarf === undefined) throw new Error('bedarf_fehlt: jhmod.json braucht das Feld bedarf, zum Beispiel {"arbeitsspeicher_mb": 16, "platte_mb": 1}. 0 ist eine Angabe.');
+  // Symbol fuer Leiste, Desktop, Modulliste und Handy: Name aus dem Symbolsatz oder kleines quadratisches PNG/WebP (jhmod-modul/symbol.json).
+  if (manifest.symbol !== undefined) { const s = symbolPruefen(manifest.symbol); if (!s.ok) throw new Error(`symbol_ungueltig: ${s.text}`); }
+  if (manifest.widget !== undefined) { const w = widgetFeldPruefen(manifest.widget); if (!w.ok) throw new Error(`widget_ungueltig: ${w.text}`); }
+  if (manifest.menue !== undefined) { const w = menueFeldPruefen(manifest.menue); if (!w.ok) throw new Error(`menue_ungueltig: ${w.text}`); }
   const m = Buffer.from(JSON.stringify(manifest), 'utf8');
   if (m.length > FORMAT.manifestMaxBytes) throw new Error(`jhmod.json ist groesser als ${FORMAT.manifestMaxBytes} Bytes`);
+  if (ui) wasm = mitOberflaeche(Buffer.from(wasm), ui);
   if (wasm.length > FORMAT.wasmMaxBytes) throw new Error(`Das .wasm ist groesser als ${FORMAT.wasmMaxBytes} Bytes`);
   if (!Buffer.from(wasm.subarray(0, 4)).equals(Buffer.from([0, 0x61, 0x73, 0x6d]))) throw new Error('Das ist keine .wasm-Datei');
   const { befunde } = schnittstellenAus(manifest, wasm);
@@ -46,7 +57,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   try {
     const manifest = JSON.parse(readFileSync(join(ordner, 'jhmod.json'), 'utf8'));
-    const paket = packen(manifest, readFileSync(wasm), tag || null);
+    const paket = packen(manifest, readFileSync(wasm), tag || null, oberflaecheFuer(ordner, manifest));
     if (manifest.bietet?.length && !schnittstellenAus(manifest, readFileSync(wasm)).liste.length) {
       console.warn('Hinweis: bietet ohne Schnittstelle im .wasm. Andere sehen nur die Namen der Werkzeuge (jhmod_schnittstelle! fehlt).');
     }

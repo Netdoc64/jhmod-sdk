@@ -54,7 +54,15 @@ pub fn __ereignis<M: crate::Modul>(modul: &mut M, ereignis: Value) -> Vec<u8> {
     RUFER.with(|r| *r.borrow_mut() = rufer);
     crate::uhr::__setzen(&ereignis);
     ANTWORT.with(|a| *a.borrow_mut() = None);
-    modul.ereignis(crate::Ereignis::aus_json(ereignis));
+    let e = crate::Ereignis::aus_json(ereignis);
+    // Ansicht 13: fragt der Host nach dem Widget und hat das Modul eines, geht nur das Widget zurueck.
+    let groesse = crate::widget::anfrage(&e);
+    modul.ereignis(e);
+    if let Some(w) = groesse.and_then(|g| modul.widget(g)) {
+        RUFER.with(|r| *r.borrow_mut() = None);
+        ANTWORT.with(|a| a.borrow_mut().take());
+        return w.json().into_bytes();
+    }
     let ansicht = crate::baukasten::__wert(modul);
     RUFER.with(|r| *r.borrow_mut() = None);
     match ANTWORT.with(|a| a.borrow_mut().take()) {

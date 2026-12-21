@@ -1,0 +1,16 @@
+{
+  "format": "jhmod-widget",
+  "version": 1,
+  "hinweis": "Grenzen der Ansicht-Art widget (Ansicht 13): eine kleine Ansicht auf dem Desktop des Hosts in fester Groesse. Gleicher Wortschatz wie die Ansicht, nur weniger Arten und weniger Elemente. Gelesen vom Host, vom Packwerkzeug und von werkzeuge/widget.mjs.",
+  "fassung": 13,
+  "groessen": {
+    "1x1": { "spalten": 1, "zeilen": 1, "elementeMax": 4, "titel": "klein" },
+    "2x1": { "spalten": 2, "zeilen": 1, "elementeMax": 8, "titel": "breit" },
+    "2x2": { "spalten": 2, "zeilen": 2, "elementeMax": 16, "titel": "groß" }
+  },
+  "arten": ["text", "marke", "hinweis", "knopf", "kachel", "bild"],
+  "tiefeMax": 2,
+  "textMax": 280,
+  "taktSekunden": 30,
+  "sitzungenMax": 8
+}

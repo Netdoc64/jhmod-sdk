@@ -5,12 +5,18 @@
 //! Knopf mit Nachfrage und einen Werkzeugruf, dessen Abweisung samt Ausweg
 //! angezeigt wird.
 //!
+//! Dazu eine eigene Web-Oberflaeche (Ordner `ui/`, Ansicht 12): meldet der Host mit `schirm` mindestens
+//! [`oberflaeche::FASSUNG`], zeigt das Modul die Liste dort; die Baukasten-Liste bleibt als Ersatz fuer Orte
+//! ohne Oberflaeche (Handy). Die Oberflaeche schickt dieselben Knopf-Ereignisse und die eigene Meldung `umbenennen`.
+//!
 //! Das Werkzeug `beispiel_stand` ist ein Platzhalter: welche Werkzeuge es gibt
 //! und welche ein Modul rufen darf, legt der Host fest.
 
 use jhmod_modul::ansicht::{
     dialog, feld, formular, gruppe, hinweis, knopf, marke, schalter, suche, text, Ansicht, Feldtyp, Kachel, Ton,
 };
+use jhmod_modul::oberflaeche::{self, oberflaeche, Meldung};
+use jhmod_modul::werkbank::schirm;
 use jhmod_modul::{jhmod_modul, json, werkzeug, Antwort, Ereignis, Modul, Value};
 
 /// Ein Eintrag der Liste.
@@ -36,6 +42,8 @@ pub struct Zaehler {
     formular_offen: bool,
     formular_fehler: Option<String>,
     takte: u64,
+    /// Hoechste Fassung, die der Host zeichnet (Ereignis `schirm`).
+    schirm: u32,
 }
 
 impl Zaehler {
@@ -69,6 +77,22 @@ impl Zaehler {
             }
             Antwort::Fehler(f) => (Ton::Fehler, f),
         });
+    }
+
+    /// Eigene Meldung der Oberflaeche: `umbenennen` mit `{ "nr": 1, "name": "Neu" }`.
+    fn melden(&mut self, name: &str, daten: &Value) {
+        if name != "umbenennen" {
+            return;
+        }
+        let neu = daten.get("name").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+        let nr = daten.get("nr").and_then(Value::as_u64).unwrap_or(0).to_string();
+        match self.eintrag(&nr) {
+            Some(e) if !neu.is_empty() => {
+                e.name = neu.chars().take(80).collect();
+                self.meldung = Some((Ton::Ok, "Umbenannt".into()));
+            }
+            _ => self.meldung = Some((Ton::Warnung, "Umbenennen ging nicht: Name leer oder Eintrag weg".into())),
+        }
     }
 
     /// Die Eintraege, die Suche und Filter zeigen.
@@ -125,7 +149,14 @@ impl Modul for Zaehler {
                     self.formular_offen = false;
                 }
             }
-            Ereignis::Formular { .. } | Ereignis::Anderes(_) => {}
+            Ereignis::Anderes(ref v) => {
+                if let Some(f) = schirm(&e) {
+                    self.schirm = f;
+                } else if let Some(m) = Meldung::aus_json(v) {
+                    self.melden(m.name, m.daten);
+                }
+            }
+            Ereignis::Formular { .. } => {}
         }
     }
 
@@ -162,7 +193,17 @@ impl Modul for Zaehler {
             })
             .collect();
         let info = Some(format!("{} von {}", sichtbar.len(), self.eintraege.len()));
-        a.inhalt.push(gruppe("liste", "Eintraege", self.zu, info, &[], kacheln));
+        let liste = gruppe("liste", "Eintraege", self.zu, info, &[], kacheln);
+        if self.schirm >= oberflaeche::FASSUNG {
+            // Die Oberflaeche bekommt nur Daten; die Liste des Baukastens steht als Ersatz daneben.
+            let daten = json!({
+                "eintraege": sichtbar.iter().map(|e| json!({ "nr": e.nr, "name": e.name, "stand": e.stand })).collect::<Vec<_>>(),
+                "gesamt": self.eintraege.len(),
+            });
+            a.inhalt.push(oberflaeche("ui", "Zaehler", daten, vec![liste]));
+        } else {
+            a.inhalt.push(liste);
+        }
         if self.formular_offen {
             let mut name = feld("name", "Name", Feldtyp::Text, json!(""));
             name.pflicht = true;
@@ -305,5 +346,32 @@ mod tests {
         let mut z = Zaehler::neu();
         z.ereignis(Ereignis::Knopf { id: "plus:1".into() });
         assert!(z.ansicht().json().contains("\"text\":\"1\""));
+    }
+
+    #[test]
+    fn oberflaeche_erst_ab_schirm_12() {
+        let mut z = Zaehler::neu();
+        assert_eq!(z.ansicht().wert()["ansicht"], json!(1), "ohne schirm die Baukasten-Liste");
+        z.ereignis(Ereignis::aus_json(json!({ "art": "schirm", "ansicht": 10 })));
+        assert!(!z.ansicht().json().contains("\"oberflaeche\""));
+        z.ereignis(Ereignis::aus_json(json!({ "art": "schirm", "ansicht": 12 })));
+        let a = z.ansicht().wert();
+        assert_eq!(a["ansicht"], json!(12));
+        let ui = a["inhalt"].as_array().unwrap().iter().find(|e| e["art"] == "oberflaeche").unwrap();
+        assert_eq!(ui["daten"]["eintraege"][0]["name"], json!("Erster"));
+        assert_eq!(ui["ersatz"][0]["art"], json!("gruppe"), "Ersatz fuer das Handy");
+    }
+
+    #[test]
+    fn umbenennen_aus_der_oberflaeche() {
+        let mut z = Zaehler::neu();
+        z.ereignis(Ereignis::aus_json(
+            json!({ "art": "oberflaeche", "name": "umbenennen", "daten": { "nr": 1, "name": " Neu " } }),
+        ));
+        assert_eq!(z.eintraege[0].name, "Neu");
+        z.ereignis(Ereignis::aus_json(
+            json!({ "art": "oberflaeche", "name": "umbenennen", "daten": { "nr": 9, "name": "X" } }),
+        ));
+        assert!(z.ansicht().json().contains("Umbenennen ging nicht"));
     }
 }

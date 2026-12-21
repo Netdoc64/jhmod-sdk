@@ -1,0 +1,19 @@
+/* Farben kommen vom Host als --jd-* (Design des Hauptfensters: --jd-thema-*, --jd-tokens-*). Fehlt ein Wert, gilt der
+   zweite, je nach hell oder dunkel (jhmod-ui.js setzt color-scheme aus --jd-thema-modus). */
+:root { color-scheme: light dark; font: var(--jd-tokens-schriftgroesse, 14px)/1.4 var(--jd-thema-schrift, system-ui, sans-serif);
+  --text: var(--jd-tokens-text, light-dark(#1d1d1f, #eef1f6)); --leise: var(--jd-tokens-gedaempft, light-dark(#5f6368, #a9b1bd));
+  --rand: var(--jd-tokens-rand, light-dark(#0002, #fff3)); --flaeche: var(--jd-tokens-flaeche, transparent);
+  --hover: light-dark(#0000000d, #ffffff14); --akzent: var(--jd-thema-akzent, light-dark(#0a64d6, #56c2ff));
+  --fehler: light-dark(#b3261e, #ff8a80); --radius: var(--jd-thema-radius, 8px); }
+body { margin: 0; padding: 12px; color: var(--text); background: var(--flaeche); }
+button { font: inherit; padding: 4px 10px; border-radius: calc(var(--radius) * .75); border: 1px solid var(--rand); background: transparent; color: inherit; cursor: pointer; }
+button:hover, button:focus-visible { background: var(--hover); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+li { display: grid; grid-template-columns: 1fr 4ch auto auto auto; gap: 6px; align-items: center; padding: 6px 8px;
+  border: 1px solid var(--rand); border-radius: var(--radius); }
+.name { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; }
+.name:hover, .name:focus { border-color: var(--rand); outline: none; }
+.zahl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.gefahr { color: var(--fehler); }
+.leise { color: var(--leise); margin: 0 0 8px; }

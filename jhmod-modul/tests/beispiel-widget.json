@@ -1,0 +1,36 @@
+{
+  "ansicht": 13,
+  "inhalt": [
+    {
+      "art": "text",
+      "text": "2 Clips warten",
+      "ton": "normal"
+    },
+    {
+      "art": "kachel",
+      "fakten": [],
+      "id": "clip-1",
+      "knoepfe": [
+        {
+          "art": "knopf",
+          "aus": false,
+          "id": "freigeben:clip-1",
+          "stil": "haupt",
+          "text": "Freigeben"
+        }
+      ],
+      "marken": [
+        {
+          "art": "marke",
+          "text": "neu",
+          "ton": "info"
+        }
+      ],
+      "titel": "Clip 1"
+    }
+  ],
+  "titel": "Zum Freigeben",
+  "widget": {
+    "groesse": "2x1"
+  }
+}

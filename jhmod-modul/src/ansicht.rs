@@ -1,6 +1,6 @@
 //! Bauer fuer die strukturierte Ansicht v1 (`docs/ANSICHT.md`); Fassung 2
 //! steht in [`crate::graph`], Fassung 3 in [`crate::medien`], Fassung 4 in [`crate::rahmen`], Fassung 5 in [`crate::bild`],
-//! Fassung 6 und 7 in [`crate::werkbank`].
+//! Fassung 6 und 7 in [`crate::werkbank`], Fassung 12 in [`crate::oberflaeche`].
 //!
 //! Der Host prueft jede Ansicht gegen denselben Wortschatz (`vertrag.json`)
 //! und setzt nur Text; was hier nicht steht, weist er ab. Freies HTML gibt es
@@ -45,6 +45,7 @@ impl Ansicht {
             .max(crate::werkbank::fassung(&v))
             .max(crate::figur::fassung(&v))
             .max(crate::baukasten::fassung(&v))
+            .max(crate::oberflaeche::fassung(&v))
             .max(crate::ANSICHT);
         v["ansicht"] = f.into();
         geprueft(v)

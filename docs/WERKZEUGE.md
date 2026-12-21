@@ -1,6 +1,6 @@
 # Werkzeuge des Hosts Jihad
 
-Diese Datei erzeugt Jihad aus seinen eigenen Quellen; von Hand nicht ändern. Maschinenlesbar: [`jhmod-modul/werkzeuge.json`](../jhmod-modul/werkzeuge.json). Stand: SDK 5.4.0, ABI 5, 275 Werkzeuge.
+Diese Datei erzeugt Jihad aus seinen eigenen Quellen; von Hand nicht ändern. Maschinenlesbar: [`jhmod-modul/werkzeuge.json`](../jhmod-modul/werkzeuge.json). Stand: SDK 5.4.0, ABI 5, 277 Werkzeuge.
 
 Ein Werkzeug rufst du mit `werkzeug(name, &args)`. Es gilt erst, wenn es im Manifest unter `werkzeuge` steht und ein Mensch es in Jihad freigegeben hat; manche brauchen dazu eine Fähigkeit des Manifests (`faehigkeiten`) oder eine Fähigkeit des Connectors für den Zugang des Moduls. Beides gibt nur ein Mensch. Ausprobieren ohne Jihad: `node werkzeuge/pruefstand.mjs` (siehe `vorlage/AGENTS.md`, Abschnitt „An Jihad anschließen“).
 
@@ -9,7 +9,7 @@ Ein Werkzeug rufst du mit `werkzeug(name, &args)`. Es gilt erst, wenn es im Mani
 | Weg | Was gilt |
 |---|---|
 | `hauptfenster` | Das Modul laeuft im Browser von Jihad (Hauptfenster am PC). Ein Werkzeug muss in der Freigabe des Moduls stehen; kern_* beantwortet der Jihad-Kern, alles andere der Connector unter dem Zugang modul:<id>, der fuer jedes Werkzeug seine eigene Faehigkeit verlangt. |
-| `laeufer` | Jihad fuehrt das Modul selbst aus: fuer die Ansicht am Handy und fuer Rufe auf die Werkzeuge, die es in bietet anbietet. Dort gibt es nur die Werkzeuge, die mit laeufer markiert sind, kein Netz (jhmod.http) und kein Ereignis schirm. |
+| `laeufer` | Jihad fuehrt das Modul selbst aus: fuer die Ansicht am Handy und fuer Rufe auf die Werkzeuge, die es in bietet anbietet. Dort gibt es nur die Werkzeuge, die mit laeufer markiert sind, und kein Ereignis schirm. Netz (jhmod.http) gibt es dort wie im Browser nur an Adressen, die ein Mensch fuer das Modul freigegeben hat. |
 
 ## Abweisungen
 
@@ -45,6 +45,7 @@ Jede Abweisung kommt als `Antwort::Abgewiesen` mit `code`, `message` und `next`.
 | `cdp` | 5 | `cdp_` | Zugriff auf eigene Profile (CDP): Das Modul steuert die Seiten seiner eigenen Browserprofile, aber nur auf den Adressen, die es im Manifest unter cdp.origins nennt und die du freigibst, und nur mit einer festen Liste erlaubter Befehle. |
 | `cdp_senden` | 5 | – | darf in deinem Namen senden: Das Modul darf über sein Profil Nachrichten in deinem Namen abschicken, ohne dass du jede einzelne bestätigst. |
 | `cdp_ereignisse` | 5 | – | Ereignisse aus der Seite deines Profils: Das Modul bekommt Ereignisse aus der Seite seines eigenen Browserprofils gemeldet (etwa eine neu eingetroffene Nachricht), statt sie im Takt abzufragen. |
+| `cdp_anzeige` | 5 | – | Hinweise in die Seite deines Profils setzen: Das Modul darf in die Seite seines eigenen Browserprofils Hinweise nur zur Anzeige setzen, etwa an einem Chat in WhatsApp, dass er an einen Menschen übergeben ist, und im offenen Chat ein Band mit Frage, Grund und Stand. |
 | `denken` | 5 | – | Mit einem gewählten Denker denken: Das Modul darf Jihad bitten, mit einem Denker zu denken, den ein Mensch für das Modul gewählt hat: ein CLI-Denker auf deinem Rechner oder ein Modell über die API. |
 | `nutzerbild` | 5 | `kern_nutzerbild_` | Einzelnes aus „Über mich“ lesen: Das Modul darf fragen, was du ihm aus „Über mich“ freigegeben hast. |
 | `abschrift` | 5 | – | Gesprochenes in Text umschreiben: Das Modul darf Audiodaten, die es schon hat (etwa eine Sprachnachricht), von deinem Rechner in Text umschreiben lassen. |
@@ -85,6 +86,7 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `modulAnfragen` | Modul-Anfragen stellen | an |
 | `modulBauen` | Module bauen lassen | an |
 | `modulStimme` | Modul: mit deinen Stimmen sprechen | an |
+| `modulFlow` | Modul: Abläufe mit dem Flow-Optimierer | an |
 | `stimmenAnbieter` | Externe Stimmen einrichten und Klang einstellen | an |
 | `flotte` | Andere Rechner über SSH sehen und prüfen | an |
 | `spiele` | Spiele und 3D-Welten starten und einlesen | an |
@@ -202,6 +204,8 @@ Ein Modul bekommt im Connector nur, was ein Mensch seinem Zugang `modul:<id>` gi
 | `flotte_entfernen` | Remove a computer from the list | `id`* | unumkehrbar | `flotte` | an | ja | ja |
 | `flotte_pruefen` | Check one computer now | `id`* | ändert | `flotte` | an | ja | ja |
 | `flotte_stand` | List the other computers Jihad knows | – | liest | `flotte` | an | ja | ja |
+| `flow_lesen` | Read the values of a flow | `ablauf`, `instanz` | liest | `modulFlow` | an | ja | ja |
+| `flow_melden` | Report measurements of a flow | `ablauf`, `instanz`, `messungen` | ändert | `modulFlow` | an | ja | ja |
 | `fuehrer_klasse_handy` | Let the phone answer for one kind of trigger | `klasse`* | ändert | `kopplung` | an | ja | ja |
 | `fuehrer_klasse_windows` | Let Windows answer for one kind of trigger | `klasse`* | ändert | `kopplung` | an | ja | ja |
 | `fuehrer_modus_an` | Turn the guide mode on | `id`* | ändert | `kopplung` | an | ja | ja |

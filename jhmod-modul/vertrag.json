@@ -1,9 +1,9 @@
 {
-  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v10 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank, v8 nur fuer die Art figur, v9 nur fuer nurAbFassungFelder der Figur, v10 nur fuer das Feld bild an video und buehne). Datenstroeme des Hosts kommen als stromEreignisse, Meldungen aus der Seite des eigenen Profils als seitenEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
+  "hinweis": "Maschinenlesbarer Vertrag von ABI 5 (ABI 3 und 4 bleiben ladbar) und Ansicht v1 bis v13 (v2 nur fuer die Art graph, v3 nur fuer die Medien-Arten video, zeitleiste, buehne, textliste, bildwahl, v4 nur fuer die Art rahmen, v5 nur fuer die Art bild, v6 nur fuer die Art werkbank, v7 nur fuer nurAbFassungFelder der Werkbank, v8 nur fuer die Art figur, v9 nur fuer nurAbFassungFelder der Figur, v10 nur fuer das Feld bild an video und buehne, v11 nur fuer die Art oberflaeche: eine eigene Web-Oberflaeche aus dem Paket des Moduls, ihre Meldungen kommen als oberflaecheEreignisse, v13 nur fuer das Wurzelfeld widget: eine kleine Ansicht in fester Groesse auf dem Desktop des Hosts, Grenzen in widget.json). Datenstroeme des Hosts kommen als stromEreignisse, Meldungen aus der Seite des eigenen Profils als seitenEreignisse. Das SDK prueft sich in seinen Tests gegen diese Datei, ein Host gegen dieselbe Datei. Beschreibung: docs/ABI3.md und docs/ANSICHT.md.",
   "abi": 5,
   "unterstuetzt": [3, 4, 5],
   "abiAkzeptiert": [3, 4, 5],
-  "ansicht": 11,
+  "ansicht": 13,
   "ansichtGrundfassung": 1,
   "exporte": ["memory", "jhmod_abi", "jhmod_puffer", "jhmod_ereignis", "jhmod_ansicht_ptr", "jhmod_ansicht_len"],
   "importe": { "jhmod": ["rufen", "antwort", "speicher_lesen", "speicher_schreiben", "http", "zufall"] },
@@ -65,6 +65,12 @@
   "figurZustaende": ["laedt", "bereit", "ersatz", "aus", "fehler"],
   "figurNameMuster": "^[a-z][a-z0-9_]{0,31}$",
   "figurNeutral": "neutral",
+  "widgetEreignisse": {
+    "widget": ["art", "groesse"]
+  },
+  "menueEreignisse": {
+    "menue": ["art", "eintrag", "element"]
+  },
   "baukastenEreignisse": {
     "sortiert": ["art", "id", "spalte", "richtung"],
     "auswahl": ["art", "id", "zeilen"],
@@ -76,9 +82,15 @@
     "werkbank": ["art", "id", "tat", "knoten", "typ", "x", "y", "von", "aus", "nach", "ein", "text"]
   },
   "werkbankTaten": ["waehlen", "verschieben", "neu", "loeschen", "kopieren", "verbinden", "trennen", "zurueck", "vor", "beschreiben"],
+  "zielEreignisse": {
+    "ziel": ["art", "geraet", "endeZuEnde"]
+  },
+  "zielGeraete": ["handy"],
   "stromEreignisse": {
     "strom": ["art", "quelle", "v", "daten"]
   },
+  "oberflaecheEreignisse": { "oberflaeche": ["art", "name", "daten"] },
+  "oberflaeche": {"hinweis": "Ansicht 11: eigene Web-Oberflaeche aus dem Ordner ui/ des Moduls (docs/OBERFLAECHE.md). werkzeuge/packen.mjs legt die Dateien als Abschnitt abschnitt ins .wasm; Aufbau: magie (ASCII), 1 Byte fassung, 4 Byte Zahl der Dateien (big endian), je Datei 2 Byte Pfadlaenge, Pfad (UTF-8), 4 Byte Laenge, Inhalt, nach Pfad sortiert. Nur Endungen aus endungen. bruecke: Nachrichten {protokoll, fassung, art, ...} per postMessage zwischen Oberflaeche und Host; vonOberflaeche und anOberflaeche nennen je Art die Felder, ereignisse die Arten, die als Ereignis beim Modul ankommen. Eine Oberflaeche hat kein Netz, keine Speicher des Browsers ausser ihrem eigenen Ursprung und laedt nichts von aussen (Content-Security-Policy default-src self).", "abschnitt": "jhmod.ui", "magie": "JHUI", "fassung": 1, "einstiegVorgabe": "index.html", "dateienMax": 200, "dateiMaxBytes": 4194304, "gesamtMaxBytes": 8388608, "pfadMaxZeichen": 120, "pfadMuster": "^[a-z0-9][a-z0-9_-]*([.][a-z0-9_-]+)*(/[a-z0-9][a-z0-9_-]*([.][a-z0-9_-]+)*){0,7}$", "endungen": {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".woff2": "font/woff2", ".txt": "text/plain"}, "bruecke": {"protokoll": "jhmod-ui", "fassung": 1, "grenzen": {"nachrichtMaxBytes": 262144, "nachrichtenJeSekunde": 60, "offeneWerkzeugeMax": 8, "anzeigeMaxZeichen": 240, "datenMaxBytes": 131072, "pulsMs": 3000, "stilleMs": 12000, "hoeheMin": 120, "hoeheMax": 4000, "abweisungenBisSperre": 20}, "nameMuster": "^[a-z][a-z0-9_-]{0,39}$", "vonOberflaeche": {"hallo": [], "ereignis": ["ereignis"], "werkzeug": ["nr", "name", "args"], "anzeige": ["text"], "puls": ["n"], "hoehe": ["hoehe"], "fehler": ["teil", "fehlerart"]}, "anOberflaeche": {"bereit": ["modul", "titel", "daten"], "daten": ["daten"], "design": ["variablen"], "antwort": ["nr", "ok", "ergebnis", "code", "message", "next"], "puls": ["n"], "ende": ["grund"]}, "ereignisse": {"knopf": {"pflicht": ["id"], "frei": []}, "eingabe": {"pflicht": ["id", "wert"], "frei": []}, "formular": {"pflicht": ["id", "werte"], "frei": ["knopf"]}, "oberflaeche": {"pflicht": ["name"], "frei": ["daten"]}}}},
   "seitenEreignisse": {
     "seite": ["art", "profil", "sorte", "daten"]
   },
@@ -119,7 +131,9 @@
   "toene": ["normal", "gedaempft", "info", "ok", "warnung", "fehler", "aus"],
   "stile": ["haupt", "normal", "gefahr"],
   "feldtypen": ["text", "zahl", "auswahl", "schalter", "bereich"],
-  "wurzel": ["ansicht", "titel", "leiste", "inhalt", "dialog", "kopf", "navigation", "werkzeuge", "meldungen"],
+  "wurzel": ["ansicht", "titel", "leiste", "inhalt", "dialog", "kopf", "navigation", "werkzeuge", "meldungen", "widget"],
+  "widget": ["groesse"],
+  "widgetFassung": 13,
   "dialog": ["titel", "inhalt", "knoepfe", "ton", "schliessen", "breite"],
   "elemente": {
     "text": ["art", "text", "ton"],
@@ -153,9 +167,10 @@
     "fortschritt": ["art", "id", "wert", "text", "ton"],
     "schritte": ["art", "id", "schritte"],
     "avatar": ["art", "name", "bild", "ton", "groesse"],
-    "knopfgruppe": ["art", "knoepfe", "verbunden"]
+    "knopfgruppe": ["art", "knoepfe", "verbunden"],
+    "oberflaeche": ["art", "id", "titel", "daten", "ersatz"]
   },
-  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5, "werkbank": 6, "figur": 8, "spalten": 11, "raster": 11, "teiler": 11, "karte": 11, "trenner": 11, "tabelle": 11, "liste": 11, "leer": 11, "fortschritt": 11, "schritte": 11, "avatar": 11, "knopfgruppe": 11 },
+  "nurAbFassung": { "graph": 2, "video": 3, "zeitleiste": 3, "buehne": 3, "textliste": 3, "bildwahl": 3, "rahmen": 4, "bild": 5, "werkbank": 6, "figur": 8, "spalten": 11, "raster": 11, "teiler": 11, "karte": 11, "trenner": 11, "tabelle": 11, "liste": 11, "leer": 11, "fortschritt": 11, "schritte": 11, "avatar": 11, "knopfgruppe": 11, "oberflaeche": 12 },
   "nurAbFassungFelder": { "werkbank": { "beschreiben": 7 }, "werkbankKnoten": { "nummer": 7, "kennungen": 7, "entwurf": 7 }, "werkbankKante": { "kennung": 7, "entwurf": 7 }, "figur": { "werte": 9 }, "video": { "bild": 10 }, "buehne": { "bild": 10 }, "marke": { "symbol": 11 }, "knopf": { "symbol": 11, "nur_symbol": 11, "kuerzel": 11, "laedt": 11, "grund": 11, "gewaehlt": 11, "menue": 11 }, "wurzel": { "kopf": 11, "navigation": 11, "werkzeuge": 11, "meldungen": 11 }, "dialog": { "ton": 11, "schliessen": 11, "breite": 11 } },
   "idWahlfrei": ["karte", "fortschritt", "schritte"],
   "feld": ["id", "name", "typ", "wert", "optionen", "hilfe", "fehler", "pflicht"],

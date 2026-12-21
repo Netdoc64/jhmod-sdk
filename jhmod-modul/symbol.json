@@ -1,0 +1,45 @@
+{
+  "format": "jhmod-symbol",
+  "version": 1,
+  "hinweis": "Das Symbol eines Moduls (Manifest-Feld symbol): entweder ein Bild als data:image/png oder data:image/webp in Base64, quadratisch, mit den Grenzen unter bild, oder der Name eines Zeichens aus satz. satz ist fest und gehoert dem Host: 24x24-Pfade, die der Host in Leiste, Desktop, Modulliste und am Handy selbst zeichnet; nie SVG oder HTML aus dem Modul. Ohne gueltiges Symbol zeigt der Host zwei Buchstaben aus der Kennung. Eine Quelle fuer alle Orte: sdk/werkzeuge/symbol.mjs prueft, manifest.schema.json nennt Muster und Laenge (ein Test vergleicht).",
+  "bild": {
+    "formate": [
+      "png",
+      "webp"
+    ],
+    "bytes_max": 12288,
+    "kante_min": 16,
+    "kante_max": 256,
+    "quadratisch": true
+  },
+  "satz": {
+    "puzzle": "M5 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4a2 2 0 1 0-4 0H5v-4a2 2 0 1 0 0-4z",
+    "film": "M4 5h16v14H4zM4 9h16M4 15h16M8 5v4M16 5v4M8 15v4M16 15v4",
+    "herunterladen": "M12 4v11M7 10l5 5 5-5M5 20h14",
+    "sprechblase": "M4 5h16v11H9l-5 4z",
+    "telefon": "M7 3h10v18H7zM11 18h2",
+    "ablauf": "M6 4a2 2 0 1 0 .01 0M18 16a2 2 0 1 0 .01 0M6 8v4a3 3 0 0 0 3 3h7M8 6h5a3 3 0 0 1 3 3v1",
+    "zahnrad": "M12 9a3 3 0 1 0 .01 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+    "stern": "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
+    "welt": "M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    "bild": "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9a1 1 0 1 0 .01 0",
+    "musik": "M9 18V6l10-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0M19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+    "schild": "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+    "kalender": "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
+    "liste": "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+    "netz": "M5 12a2 2 0 1 0 .01 0M19 5a2 2 0 1 0 .01 0M19 19a2 2 0 1 0 .01 0M7 11l10-5M7 13l10 5",
+    "kamera": "M3 7h12v10H3zM15 10l6-3v10l-6-3z",
+    "person": "M12 4a4 4 0 1 0 .01 0M4 21c0-4 4-6 8-6s8 2 8 6",
+    "personen": "M9 5a3 3 0 1 0 .01 0M2 20c0-3.5 3-5 7-5s7 1.5 7 5M17 5a3 3 0 0 1 0 6M18 15c2.5.5 4 2 4 5",
+    "schluessel": "M8 11a4 4 0 1 0 .01 0M11 13l9-9M16 8l3 3M18 6l2 2",
+    "spiel": "M6 9h12a3 3 0 0 1 3 3v3a2 2 0 0 1-3.5 1.3L15 14H9l-2.5 2.3A2 2 0 0 1 3 15v-3a3 3 0 0 1 3-3zM8 11v3M6.5 12.5h3M16 12h.01M18 13h.01",
+    "pinsel": "M19 3l2 2-9 9-3-3zM8 13c-2 0-3 1.5-3 3s-1 3-2 3c2 1 6 1 7-2 .5-1.5-.5-3-2-4z",
+    "seite": "M6 3h9l4 4v14H6zM15 3v4h4",
+    "werkzeug": "M14.5 4.5a4 4 0 0 0 5 5L10 19a2 2 0 0 1-3-3l9.5-9.5a4 4 0 0 1-2-2z",
+    "diagramm": "M4 20h16M7 16v-4M12 16V8M17 16v-7",
+    "glocke": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
+    "blitz": "M13 3L5 14h6l-1 7 8-11h-6z",
+    "kasten": "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+    "zauberstab": "M4 20L15 9M17 3v4M15 5h4M20 9v2M19 10h2M9 4v2M8 5h2"
+  }
+}

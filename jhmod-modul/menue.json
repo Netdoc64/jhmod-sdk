@@ -1,0 +1,13 @@
+{
+  "format": "jhmod-menue",
+  "version": 1,
+  "hinweis": "Rechtsklick-Menues (Kontextmenues). Eine Beschreibung fuer alle: Menues der Shell (Leiste, Desktop, Kachel, Arbeitsflaeche), das Modul-Menue im Manifest (Feld menue, gezeigt an Leiste, Desktop, Kachel und am Handy mit langem Druecken) und spaeter Menues an Elementen der Ansicht. Ein Eintrag: id, text, wahlweise symbol (Name aus symbol.json), kuerzel (nur Anzeige), aus (Satz: warum der Eintrag gerade nichts tut; er bleibt sichtbar und sagt es), eintraege (Untermenue) oder trenner: true allein. Ein Klick auf einen Eintrag eines Moduls kommt als Ereignis {art: menue, eintrag: id} an. Unbekannte Felder verwirft der Host samt Eintrag und meldet es ins Fehlerregister. Werkzeug: werkzeuge/menue.mjs.",
+  "eintraegeMax": 24,
+  "tiefeMax": 3,
+  "textMax": 60,
+  "kuerzelMax": 24,
+  "grundMax": 140,
+  "manifestMax": 12,
+  "langDrueckenMs": 500,
+  "idMuster": "^[a-z0-9][a-z0-9_.:-]{0,63}$"
+}

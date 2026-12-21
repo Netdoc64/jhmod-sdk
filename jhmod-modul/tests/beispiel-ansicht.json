@@ -1,5 +1,5 @@
 {
-  "ansicht": 11,
+  "ansicht": 12,
   "dialog": {
     "breite": "breit",
     "inhalt": [
@@ -465,6 +465,32 @@
         },
         "titel": "Funke in Rot"
       }
+    },
+    {
+      "art": "oberflaeche",
+      "daten": {
+        "liste": [
+          "a",
+          "b"
+        ],
+        "stand": 3
+      },
+      "ersatz": [
+        {
+          "art": "text",
+          "text": "Stand: 3",
+          "ton": "normal"
+        },
+        {
+          "art": "knopf",
+          "aus": false,
+          "id": "ui:plus",
+          "stil": "normal",
+          "text": "Plus"
+        }
+      ],
+      "id": "ui",
+      "titel": "Eigene Oberflaeche"
     },
     {
       "art": "spalten",

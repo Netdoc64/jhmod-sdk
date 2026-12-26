@@ -17,6 +17,7 @@ Netz und keine Dateien; was es darf, legt der Host fest.
 | Werkzeuge des Hosts Jihad: Argumente, Rechte, Abweisungen | [`docs/WERKZEUGE.md`](docs/WERKZEUGE.md), [`jhmod-modul/werkzeuge.json`](jhmod-modul/werkzeuge.json) |
 | Prüfstand: ein Modul ohne Host ausprobieren | [`werkzeuge/pruefstand.mjs`](werkzeuge/pruefstand.mjs) |
 | Schnittstellen prüfen und vergleichen | [`werkzeuge/schnittstelle-cli.mjs`](werkzeuge/schnittstelle-cli.mjs) |
+| Bild des Moduls prüfen, zeichnen und einsetzen | [`werkzeuge/symbol-einsetzen.mjs`](werkzeuge/symbol-einsetzen.mjs) |
 | Paket packen (`.jhmod`) | [`werkzeuge/packen.mjs`](werkzeuge/packen.mjs) |
 | Ausgewiesene Pakete: Workflow für Fassungen | [`paket-workflow/`](paket-workflow/) |
 | Versionen und Zusage | [`VERSIONIERUNG.md`](VERSIONIERUNG.md), [`CHANGELOG.md`](CHANGELOG.md) |

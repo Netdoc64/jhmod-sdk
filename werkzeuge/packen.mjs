@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REGELN, ausPaket } from './schnittstelle.mjs';
+import { bildPflicht } from './bild-pflicht.mjs';
 import { symbolPruefen } from './symbol.mjs';
 import { widgetFeldPruefen } from './widget.mjs';
 import { menueFeldPruefen } from './menue.mjs';
@@ -35,6 +36,9 @@ export function packen(manifest, wasm, tag = null, ui = null) {
   if (manifest.bedarf === undefined) throw new Error('bedarf_fehlt: jhmod.json braucht das Feld bedarf, zum Beispiel {"arbeitsspeicher_mb": 16, "platte_mb": 1}. 0 ist eine Angabe.');
   // Symbol fuer Leiste, Desktop, Modulliste und Handy: Name aus dem Symbolsatz oder kleines quadratisches PNG/WebP (jhmod-modul/symbol.json).
   if (manifest.symbol !== undefined) { const s = symbolPruefen(manifest.symbol); if (!s.ok) throw new Error(`symbol_ungueltig: ${s.text}`); }
+  // Mit Tag wird veroeffentlicht: dann gehoert ein eigenes Bild dazu (bild-pflicht.json).
+  const ohneBild = tag === null ? null : bildPflicht(manifest.symbol);
+  if (ohneBild) throw new Error(`bild_fehlt: ${ohneBild}`);
   if (manifest.widget !== undefined) { const w = widgetFeldPruefen(manifest.widget); if (!w.ok) throw new Error(`widget_ungueltig: ${w.text}`); }
   if (manifest.menue !== undefined) { const w = menueFeldPruefen(manifest.menue); if (!w.ok) throw new Error(`menue_ungueltig: ${w.text}`); }
   const m = Buffer.from(JSON.stringify(manifest), 'utf8');
@@ -62,6 +66,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.warn('Hinweis: bietet ohne Schnittstelle im .wasm. Andere sehen nur die Namen der Werkzeuge (jhmod_schnittstelle! fehlt).');
     }
     writeFileSync(ziel, paket);
+    const ohneBild = bildPflicht(manifest.symbol);
+    if (ohneBild) console.warn(`Hinweis: So lässt sich das Modul laden, aber nicht veröffentlichen. ${ohneBild}`);
     console.log(`ok ${ziel} sha256 ${createHash('sha256').update(paket).digest('hex')}`);
   } catch (fehler) {
     console.error(fehler.message);

@@ -30,6 +30,7 @@ Zwei Fälle:
 | Beispielmodul | `beispiele/zaehler/` |
 | Vorlage mit Bauplan für Agenten | `vorlage/` (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ki.md`) |
 | Prüfwerkzeuge | `werkzeuge/wasm-pruefen.mjs`, `werkzeuge/vorlage-pruefen.mjs`, `werkzeuge/bauplan-pruefen.mjs` |
+| Bild eines Moduls setzen | `werkzeuge/symbol-einsetzen.mjs` |
 | Prüfstand (Modul ohne Host ausprobieren) | `werkzeuge/pruefstand.mjs` |
 | Werkzeuge des Hosts Jihad | `docs/WERKZEUGE.md`, `jhmod-modul/werkzeuge.json` (erzeugt von Jihad, nicht von Hand ändern) |
 

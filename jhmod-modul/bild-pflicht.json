@@ -1,0 +1,7 @@
+{
+  "format": "jhmod-bild-pflicht",
+  "version": 1,
+  "hinweis": "Was ein Modul zum Veroeffentlichen am Bild (Manifest-Feld symbol) braucht, zusaetzlich zu den Grenzen unter bild in symbol.json: ein eigenes Bild, kein Name aus satz, mit mindestens kante_min Punkten je Seite. vorlage_ende ist das Ende des Platzhalters aus der Vorlage (darin die Pruefsumme des PNG): er zaehlt nicht als eigenes Bild. Zum Laufen braucht ein Modul nichts davon. Eigene Datei, weil symbol.json auch im Browser steckt.",
+  "kante_min": 128,
+  "vorlage_ende": "xLCMtKSPM9KSsv3J1P8DG8Y78M7ISq8AAAAASUVORK5CYII="
+}

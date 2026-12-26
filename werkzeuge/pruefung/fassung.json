@@ -1,0 +1,17 @@
+{
+  "format": "jhmod-fassung",
+  "version": 1,
+  "hinweis": "Was an einer Modul-Fassung nie ohne den Inhaber hinausgeht, gelesen von fassung.mjs. dateienMensch: Dateinamen, gleich in welchem Ordner, die den Bau veraendern. ordnerMensch: Ordnernamen, unter denen nichts geaendert sein darf. cargoZeilen: nur solche Zeilen duerfen sich in einer Cargo.toml aendern (Muster auf die ganze Zeile); alles andere kann den Bau oder die Quellen veraendern. crates: welche fremden Pakete in Cargo.lock neu sein oder die Fassung wechseln duerfen, je Name die genauen Quellen, wie sie in Cargo.lock stehen. Eine git-Quelle traegt dort den Commit und gehoert mit genau diesem Commit hierher: ein Commit aus einem Fork ist unter der Adresse des Originals zu holen. Aendern nur ein Mensch per PR.",
+  "dateienMensch": ["build.rs", "rust-toolchain", "rust-toolchain.toml", ".gitmodules", ".gitattributes"],
+  "ordnerMensch": [".cargo"],
+  "cargoZeilen": [
+    "^\\s*$",
+    "^\\s*#.*$",
+    "^version = \"\\d+\\.\\d+\\.\\d+\"$",
+    "^description = \"[^\"\\\\]*\"$",
+    "^jhmod-modul = (\"[0-9.]+\"|\\{ git = \"https://github\\.com/Netdoc64/jhmod-sdk\", version = \"[0-9.]+\" \\})$"
+  ],
+  "crates": {
+    "jhmod-modul": ["registry+https://github.com/rust-lang/crates.io-index"]
+  }
+}

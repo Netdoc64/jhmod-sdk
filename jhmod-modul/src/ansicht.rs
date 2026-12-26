@@ -417,30 +417,6 @@ fn doppelte_id(ansicht: &Value) -> Option<String> {
     gehen(ansicht, &mut std::collections::BTreeSet::new())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn zwei_formulare(erster: &str, zweiter: &str) -> Ansicht {
-        let f = [feld("pfad", "Pfad", Feldtyp::Text, json!(""))];
-        let mut a = Ansicht::neu("Probe");
-        a.inhalt.push(formular("a", &f, &[knopf(erster, "Los")]));
-        a.inhalt.push(formular("b", &f, &[knopf(zweiter, "Los")]));
-        a
-    }
-
-    #[test]
-    fn gleiche_felder_in_zwei_formularen_sind_erlaubt() {
-        zwei_formulare("a_los", "b_los").wert();
-    }
-
-    #[test]
-    #[should_panic(expected = "id doppelt: los")]
-    fn gleicher_knopf_in_zwei_formularen_faellt_im_test_auf() {
-        zwei_formulare("los", "los").wert();
-    }
-}
-
 /// Auf- und Zuklappen aller Gruppen an einer Stelle: `zu` an `gruppe` ist dann nur
 /// die Vorgabe, bis der Mensch den Titel klickt. Lebt im Modul (etwa ein Feld
 /// `klappen`), nicht im Speicher.
@@ -524,5 +500,29 @@ fn gruppe_suchen(v: &Value, id: &str) -> Option<bool> {
         }
         Value::Array(a) => a.iter().find_map(|x| gruppe_suchen(x, id)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zwei_formulare(erster: &str, zweiter: &str) -> Ansicht {
+        let f = [feld("pfad", "Pfad", Feldtyp::Text, json!(""))];
+        let mut a = Ansicht::neu("Probe");
+        a.inhalt.push(formular("a", &f, &[knopf(erster, "Los")]));
+        a.inhalt.push(formular("b", &f, &[knopf(zweiter, "Los")]));
+        a
+    }
+
+    #[test]
+    fn gleiche_felder_in_zwei_formularen_sind_erlaubt() {
+        zwei_formulare("a_los", "b_los").wert();
+    }
+
+    #[test]
+    #[should_panic(expected = "id doppelt: los")]
+    fn gleicher_knopf_in_zwei_formularen_faellt_im_test_auf() {
+        zwei_formulare("los", "los").wert();
     }
 }

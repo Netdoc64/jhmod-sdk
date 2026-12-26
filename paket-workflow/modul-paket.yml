@@ -3,17 +3,27 @@ name: Modul-Paket
 # Gemeinsamer Workflow: baut eine Fassung, packt sie und weist sie aus. Ein Modul-Repo ruft ihn bei einem Tag auf.
 #
 # bauen fuehrt Code des Moduls aus und kann sich darum NICHT ausweisen. ausweisen fuehrt nichts aus dem Repo aus: er
-# rechnet den SHA-256 des Pakets und laesst GitHub unterschreiben, aus welchem Commit es stammt. Aendert sich hier etwas,
+# rechnet den SHA-256 des Pakets und laesst GitHub unterschreiben, aus welchem Commit es stammt.
+#
+# Eigene Projekte des Betreibers: kennt der Dienst das Repo, nimmt er das Paket gleich hier an. pruefen laesst dann eine KI den
+# Unterschied zur letzten freigegebenen Fassung lesen, beurteilen laesst GitHub dieses Urteil unterschreiben. pruefen kann
+# sich nicht ausweisen, und nur pruefen sieht den Zugang zur KI. Bei allen anderen Repos fallen beide Jobs weg. Aendert sich hier etwas,
 # gilt der neue Stand erst, wenn der Betreiber des Hosts den Commit freigegeben hat.
 
 on:
   workflow_call:
+    secrets:
+      pruefer:
+        description: Zugang zur KI (CLAUDE_CODE_OAUTH_TOKEN), nur fuer eigene Projekte des Betreibers
+        required: false
 
 permissions: {}
 
 env:
   # Stand des SDK, dessen Werkzeuge pruefen und packen: ein voller Commit, kein Zweig und kein Tag.
   SDK_STAND: "SDK_STAND_EINTRAGEN"
+  # Das Programm des KI-Pruefers, genau diese Fassung.
+  PRUEFER_FASSUNG: "2.1.325"
 
 jobs:
   bauen:
@@ -68,6 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write
+    outputs:
+      abdruck: ${{ steps.ausweis.outputs.abdruck }}
+      projekt: ${{ steps.ausweis.outputs.projekt }}
+      basis: ${{ steps.ausweis.outputs.basis }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -75,6 +89,7 @@ jobs:
           path: paket
           merge-multiple: true
       - name: Ausweisen
+        id: ausweis
         env:
           DIENST: ${{ vars.JHMOD_DIENST }}
         run: |
@@ -91,4 +106,75 @@ jobs:
             -H 'content-type: application/json' --data-binary @- "${DIENST%/}/v1/bauausweis")
           echo "Paket sha256 $abdruck" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Antwort: $antwort"
+          [ "$(tail -n 1 <<< "$antwort")" = 200 ]
+          projekt=$(sed '$d' <<< "$antwort" | jq -r '.ergebnis.projekt // ""')
+          basis=$(sed '$d' <<< "$antwort" | jq -r '.ergebnis.basis // ""')
+          [[ "$projekt" =~ ^[a-z0-9-]*$ && "$basis" =~ ^([0-9a-f]{40})?$ ]]
+          { echo "abdruck=$abdruck"; echo "projekt=$projekt"; echo "basis=$basis"; } >> "$GITHUB_OUTPUT"
+          if [ -z "$projekt" ]; then exit 0; fi
+          antwort=$(curl -sS --max-time 180 -w '\n%{http_code}' -H "Authorization: Bearer $token" \
+            -H 'content-type: application/octet-stream' --data-binary @paket/modul.jhmod "${DIENST%/}/v1/bauausweis/paket")
+          echo "Eingereicht: $antwort"
+          [ "$(tail -n 1 <<< "$antwort")" = 200 ]
+          if [ -z "$basis" ]; then echo "Diese Fassung gibt der Betreiber selbst frei: es gibt noch keine zum Vergleichen." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+
+  pruefen:
+    needs: ausweisen
+    if: needs.ausweisen.outputs.basis != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      urteil: ${{ steps.lesen.outputs.urteil }}
+      grund: ${{ steps.lesen.outputs.grund }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: modul
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Netdoc64/jhmod-sdk
+          ref: ${{ env.SDK_STAND }}
+          path: sdk
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pruefer holen
+        run: npm install -g "@anthropic-ai/claude-code@$PRUEFER_FASSUNG"
+      - id: lesen
+        name: Unterschied lesen lassen
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.pruefer }}
+          BASIS: ${{ needs.ausweisen.outputs.basis }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "Der Zugang zur KI fehlt (Secret CLAUDE_CODE_OAUTH_TOKEN). Die Fassung wartet auf den Betreiber."; exit 1; fi
+          node sdk/werkzeuge/fassung-pruefen.mjs modul "$BASIS" "$GITHUB_SHA"
+
+  beurteilen:
+    needs: [ausweisen, pruefen]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Urteil unterschreiben lassen
+        env:
+          DIENST: ${{ vars.JHMOD_DIENST }}
+          ABDRUCK: ${{ needs.ausweisen.outputs.abdruck }}
+          BASIS: ${{ needs.ausweisen.outputs.basis }}
+          URTEIL: ${{ needs.pruefen.outputs.urteil }}
+          GRUND: ${{ needs.pruefen.outputs.grund }}
+        run: |
+          set -euo pipefail
+          [[ "$URTEIL" = sicher || "$URTEIL" = unsicher ]]
+          token=$(curl -sSf --max-time 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=jhmod-urteil%3A$ABDRUCK%3A$BASIS%3A$URTEIL" | jq -er .value)
+          echo "::add-mask::$token"
+          antwort=$(jq -n --arg t "$token" --arg g "$GRUND" '{token: $t, grund: $g}' | curl -sS --max-time 60 --retry 3 -w '\n%{http_code}' \
+            -H 'content-type: application/json' --data-binary @- "${DIENST%/}/v1/bauausweis")
+          echo "Urteil: $URTEIL. $GRUND" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Antwort: $antwort" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$(tail -n 1 <<< "$antwort")" = 200 ]

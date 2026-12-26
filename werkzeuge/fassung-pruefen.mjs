@@ -5,7 +5,7 @@
 //
 // Braucht das Programm claude und CLAUDE_CODE_OAUTH_TOKEN. Schreibt urteil und grund nach GITHUB_OUTPUT. Kommt kein Urteil
 // zustande, endet es mit Fehler: dann wartet die Fassung auf einen Menschen.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +32,7 @@ export function vergleich(ordner, basis, kopf, daten = EIGENE) {
   const git = (...args) => roh(...args).toString('utf8');
   const da = args => spawnSync('git', ['-C', ordner, ...args]).status === 0;
   if (!da(['cat-file', '-e', `${basis}^{commit}`]) || !da(['merge-base', '--is-ancestor', basis, kopf])) {
-    return { v: { voraus: 0, zurueck: 1, dateien: [], vollstaendig: true }, diff: '', medien: [], lock: { alt: null, neu: null } };
+    return { v: { voraus: 0, zurueck: 1, dateien: [], vollstaendig: true }, diff: '', texte: [], medien: [], lock: { alt: null, neu: null } };
   }
   // --text: ein Eintrag in .gitattributes kann nichts vor dem Pruefer verstecken. Umbenannt zaehlt als weg und neu.
   const unterschied = (zeilen, pfad) => git('diff', '--text', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color',
@@ -59,12 +59,52 @@ export function vergleich(ordner, basis, kopf, daten = EIGENE) {
   }
   const lock = stand => (da(['cat-file', '-e', `${stand}:Cargo.lock`]) ? git('show', `${stand}:Cargo.lock`) : null);
   return { v: { voraus: Number(git('rev-list', '--count', `${basis}..${kopf}`)), zurueck: 0, dateien, vollstaendig: true },
-    diff: texte.join('\n'), medien, lock: { alt: lock(basis), neu: lock(kopf) } };
+    diff: texte.join('\n'), texte, medien, lock: { alt: lock(basis), neu: lock(kopf) } };
+}
+
+const bytes = text => Buffer.byteLength(text);
+
+/**
+ * Packt die Unterschiede der Dateien in Teile von hoechstens teilBytes. Eine groessere Datei wird an Zeilen geteilt: jedes Stueck
+ * traegt ihren Kopf, und die letzten Zeilen des vorigen kommen noch einmal. null: eine Zeile passt in kein Teil.
+ */
+export function inTeile(texte, { teilBytes, umfeldZeilen } = EIGENE) {
+  const stuecke = [];
+  for (const text of texte) {
+    if (bytes(text) <= teilBytes) { stuecke.push(text); continue; }
+    const zeilen = text.split('\n');
+    const ab = zeilen.findIndex(z => z.startsWith('@@'));
+    const kopf = [...zeilen.slice(0, Math.max(0, ab)), '(Die Datei ist zu gross fuer einen Teil. Das ist ein Stueck davon.)'];
+    const leer = bytes(kopf.join('\n')) + 1;
+    let [stueck, groesse, neu] = [[], leer, 0];
+    for (const z of zeilen.slice(Math.max(0, ab))) {
+      const n = bytes(z) + 1;
+      if (leer + n > teilBytes) return null;
+      if (groesse + n > teilBytes) {
+        stuecke.push([...kopf, ...stueck].join('\n'));
+        stueck = stueck.slice(-umfeldZeilen);
+        groesse = leer + stueck.reduce((s, x) => s + bytes(x) + 1, 0);
+        // Lange Zeilen: lieber weniger Wiederholung als ein Teil, der zu gross ist.
+        while (groesse + n > teilBytes) groesse -= bytes(stueck.shift()) + 1;
+        neu = 0;
+      }
+      stueck.push(z); groesse += n; neu++;
+    }
+    if (neu) stuecke.push([...kopf, ...stueck].join('\n'));
+  }
+  const teile = [];
+  let platz = 0;
+  for (const s of stuecke) {
+    const n = bytes(s) + 1;
+    if (n > platz) { teile.push([]); platz = teilBytes + 1; }
+    teile.at(-1).push(s); platz -= n;
+  }
+  return teile.map(t => t.join('\n'));
 }
 
 /** Der Auftrag an die KI. Ersetzt wird in einem Durchgang: Platzhalter im Diff bleiben Text. */
-export function auftragText(werte, daten = EIGENE) {
-  return daten.auftrag.join('\n').replace(/\{(\w+)\}/g, (ganz, name) => (Object.hasOwn(werte, name) ? werte[name] : ganz));
+export function auftragText(werte, daten = EIGENE, auftrag = daten.auftrag) {
+  return auftrag.join('\n').replace(/\{(\w+)\}/g, (ganz, name) => (Object.hasOwn(werte, name) ? werte[name] : ganz));
 }
 
 // Eine Zeile ohne Steuerzeichen: der Grund geht nach GITHUB_OUTPUT, und Dateinamen darin bestimmt der Autor.
@@ -79,35 +119,61 @@ export function liesUrteil(text, kopf) {
   if (u.kopf !== kopf) throw new Error('Das Urteil gilt fuer einen anderen Stand.');
   return { urteil: u.urteil, grund: einzeilig(u.grund) };
 }
+const liesNotiz = text => { const n = JSON.parse(text).structured_output.notiz; return typeof n === 'string' ? n.slice(0, 4000) : ''; };
 
-export function frageClaude(auftrag, daten = EIGENE, programm = 'claude') {
+export async function frageClaude(auftrag, daten = EIGENE, programm = 'claude') {
   const leer = mkdtempSync(join(tmpdir(), 'pruefer-'));
   try {
     // Leerer Ordner, keine Einstellungen, keine Werkzeuge: das Repo kann dem Pruefer nichts unterschieben.
-    const r = spawnSync(programm, ['-p', '--output-format', 'json', '--model', daten.modell, '--tools', '', '--strict-mcp-config',
-      '--setting-sources', '', '--no-session-persistence', '--json-schema', JSON.stringify(daten.antwort)],
-    { cwd: leer, input: auftrag, encoding: 'utf8', timeout: daten.minuten * 60_000, maxBuffer: 16 * 1024 * 1024 });
-    if (r.error || r.status !== 0) throw new Error(`Die KI lief nicht durch (${r.error?.code ?? `Ende ${r.status}`}).`);
-    return r.stdout;
+    return await new Promise((ja, nein) => {
+      const kind = spawn(programm, ['-p', '--output-format', 'json', '--model', daten.modell, '--tools', '', '--strict-mcp-config',
+        '--setting-sources', '', '--no-session-persistence', '--json-schema', JSON.stringify(daten.antwort)],
+      { cwd: leer, stdio: ['pipe', 'pipe', 'ignore'], timeout: daten.minuten * 60_000 });
+      const aus = [];
+      kind.stdout.on('data', d => aus.push(d));
+      kind.on('error', e => nein(new Error(`Die KI lief nicht durch (${e.code}).`)));
+      kind.on('close', (ende, signal) => (ende === 0 ? ja(Buffer.concat(aus).toString('utf8')) : nein(new Error(`Die KI lief nicht durch (Ende ${ende ?? signal}).`))));
+      // Endet die KI vor dem Lesen, sagt „close“ warum.
+      kind.stdin.on('error', () => {});
+      kind.stdin.end(auftrag);
+    });
   } finally { rmSync(leer, { recursive: true, force: true }); }
 }
 
-/** @returns {{urteil:'sicher'|'unsicher', grund:string}} */
-export function pruefe({ ordner, basis, kopf, repo, frage = frageClaude, marke = `GRENZE-${randomBytes(16).toString('hex')}` }, daten = EIGENE) {
-  const { v, diff, medien, lock } = vergleich(ordner, basis, kopf, daten);
+/** @returns {Promise<{urteil:'sicher'|'unsicher', grund:string}>} */
+export async function pruefe({ ordner, basis, kopf, repo, frage = frageClaude, marke = `GRENZE-${randomBytes(16).toString('hex')}` }, daten = EIGENE) {
+  const { v, diff, texte, medien, lock } = vergleich(ordner, basis, kopf, daten);
   // Nur Medien geaendert: die Fassung aendert sich trotzdem immer in jhmod.json, dort liest die KI mit.
   const grund = v.dateien.length + medien.length > daten.grenzen.dateienHoechst ? 'zu viel geändert für eine Prüfung ohne Menschen'
     : einwand({ v, diff, lock, limits: daten.grenzen });
   if (grund) return { urteil: 'unsicher', grund: einzeilig(grund) };
+  const teile = inTeile(texte, daten);
+  if (!teile) return { urteil: 'unsicher', grund: 'eine Zeile ist zu lang für eine Prüfung ohne Menschen' };
+  if (!teile.length) teile.push('');
   const manifest = JSON.parse(execFileSync('git', ['-C', ordner, 'show', `${kopf}:jhmod.json`], { encoding: 'utf8' }));
-  const werte = { repo, modul: String(manifest.id), fassung: String(manifest.fassung), basis, kopf, marke, diff, medien: medien.join(', ') || 'keine' };
-  return liesUrteil(frage(auftragText(werte, daten), daten), kopf);
+  const werte = { repo, modul: String(manifest.id), fassung: String(manifest.fassung), basis, kopf, marke, teile: teile.length,
+    dateien: v.dateien.map(d => einzeilig(d.datei)).join(', '), medien: medien.join(', ') || 'keine' };
+  const [urteile, notizen] = [[], []];
+  let naechster = 0;
+  await Promise.all(Array.from({ length: Math.min(daten.gleichzeitig, teile.length) }, async () => {
+    while (naechster < teile.length) {
+      const i = naechster++;
+      const antwort = await frage(auftragText({ ...werte, teil: i + 1, diff: teile[i] }, daten), daten);
+      urteile[i] = liesUrteil(antwort, kopf);
+      notizen[i] = `Teil ${i + 1}: ${liesNotiz(antwort)}`;
+    }
+  }));
+  const schlecht = urteile.filter(u => u.urteil !== 'sicher');
+  if (schlecht.length) return { urteil: 'unsicher', grund: einzeilig(schlecht.map(u => u.grund).join(' ')) };
+  if (teile.length === 1) return urteile[0];
+  const schluss = liesUrteil(await frage(auftragText({ ...werte, notizen: notizen.join('\n') }, daten, daten.auftragSchluss), daten), kopf);
+  return { ...schluss, grund: einzeilig(`In ${teile.length} Teilen gelesen. ${schluss.grund}`) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const [ordner, basis, kopf] = process.argv.slice(2);
-    const r = pruefe({ ordner, basis, kopf, repo: process.env.GITHUB_REPOSITORY ?? 'unbekannt' });
+    const r = await pruefe({ ordner, basis, kopf, repo: process.env.GITHUB_REPOSITORY ?? 'unbekannt' });
     console.log(`Urteil: ${r.urteil}. ${r.grund}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `urteil=${r.urteil}\ngrund=${r.grund}\n`);
   } catch (error) {

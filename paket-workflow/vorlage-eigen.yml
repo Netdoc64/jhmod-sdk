@@ -1,0 +1,19 @@
+name: Paket
+
+# Fuer eigene Projekte des Betreibers, auch private. Ein Tag v1.2.3 baut die Fassung 1.2.3, reicht sie ein und laesst sie pruefen.
+# Ohne neue Rechte und mit gutem Urteil geht sie von selbst hinaus. Braucht die Variable JHMOD_DIENST und das Secret
+# CLAUDE_CODE_OAUTH_TOKEN; das Repo traegt der Betreiber vorher auf der Lizenzseite ein.
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  paket:
+    permissions:
+      contents: read
+      id-token: write
+    uses: Netdoc64/jhmod-sdk/.github/workflows/modul-paket.yml@WORKFLOW_STAND_EINTRAGEN
+    secrets:
+      pruefer: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

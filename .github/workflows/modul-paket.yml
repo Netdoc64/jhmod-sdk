@@ -21,7 +21,7 @@ permissions: {}
 
 env:
   # Stand des SDK, dessen Werkzeuge pruefen und packen: ein voller Commit, kein Zweig und kein Tag.
-  SDK_STAND: "e09f389f5a1400be1b60f7a446bb1b74fe697994"
+  SDK_STAND: "91887effc265092a127194890f10914159179691"
   # Das Programm des KI-Pruefers, genau diese Fassung.
   PRUEFER_FASSUNG: "2.1.325"
 
@@ -122,7 +122,7 @@ jobs:
     needs: ausweisen
     if: needs.ausweisen.outputs.basis != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     permissions:
       contents: read
     outputs:

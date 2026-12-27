@@ -10,6 +10,9 @@ Nebenversion (5.5.0). Das Merkmal `moduldaten` ändert nichts am Draht; ohne es 
 
 ### Neu
 
+- Jedes Modul bekommt ein eigenes Bild. `werkzeuge/symbol-einsetzen.mjs` prüft eine Bilddatei oder zeichnet selbst eines und trägt es als
+  `symbol` in `jhmod.json` ein; `bild-pflicht.json` nennt, was zum Veröffentlichen nötig ist. Die Vorlage bringt einen
+  Platzhalter mit. Nichts am Draht: Module ohne Bild laufen weiter.
 - Rechtsklick-Menü des Moduls: Manifest-Feld `menue` (Einträge `id`, `text`, wahlweise `symbol`, `kuerzel`, `aus`,
   `eintraege` oder `trenner`), Ereignis `menue` (`eintrag`, `element`), in Rust `menue::wahl`. Grenzen nur in
   `jhmod-modul/menue.json`, Prüfung in `werkzeuge/menue.mjs`. Kein neues Recht: ein Klick geht nur an das Modul selbst.

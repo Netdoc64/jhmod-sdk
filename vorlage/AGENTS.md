@@ -101,6 +101,7 @@ braucht, gibt ein Mensch ihm einzeln frei. Was ein fremdes Modul antwortet, sind
 7. **Exporte erzeugen** mit dem Makro am Ende von `src/lib.rs`: `jhmod_modul!(MeinModul, MeinModul::default(), abi = 4);`
    Selbst schreiben musst du keine Exporte.
 8. **Manifest `jhmod.json` ausfüllen** (Tabelle unten). `abi` im Manifest und `abi = …` im Makro müssen gleich sein.
+   Dazu gehört ein **eigenes Bild** (Abschnitt „Bild des Moduls“). Die Vorlage bringt nur einen grauen Platzhalter mit.
 9. **KI-Karte** (`ki` im Manifest und `ki.md`) ausfüllen oder ganz weglassen (Abschnitt KI-Karte).
 10. **Tests schreiben** (`#[cfg(test)]`, Werkzeugantworten mit `jhmod_modul::ersatz::setzen`) und **prüfen**
     (Abschnitt Prüfen). Erst wenn alles grün ist, ist das Modul fertig.
@@ -370,7 +371,7 @@ let id = zufall::bytes(16)?;                       // nur ABI 5 mit Fähigkeit z
 ## Manifest `jhmod.json`
 
 Kein anderes Feld ist erlaubt; ein unbekanntes Feld lässt die Paketprüfung des Hosts scheitern.
-Ältere Hosts kennen neuere Felder nicht (etwa `faehigkeiten`, `fernbedienung`, `grenzen`, `cdp`, `profile`, `bietet`, `symbol`, `widget`, `menue`)
+Ältere Hosts kennen neuere Felder nicht (etwa `faehigkeiten`, `fernbedienung`, `grenzen`, `cdp`, `profile`, `bietet`, `widget`, `menue`)
 und weisen das Paket dann ab: nimm sie nur auf, wenn das Modul sie wirklich braucht, und sag dem Menschen, dass es
 einen neueren Host verlangt.
 
@@ -384,7 +385,7 @@ einen neueren Host verlangt.
 | `abi` | ja | `3`, `4` oder `5`, gleich wie `abi = …` in `jhmod_modul!` |
 | `titel` | nein | Anzeigename, 1 bis 80 Zeichen |
 | `beschreibung` | nein | ein bis zwei Sätze, höchstens 500 Zeichen |
-| `symbol` | nein | Symbol in Leiste, Desktop und am Handy: ein Name aus dem Symbolsatz (`jhmod-modul/symbol.json`, `satz`, etwa `"film"`, `"stern"`, `"zahnrad"`) oder ein quadratisches PNG/WebP als `data:image/png;base64,…` (Grenzen dort unter `bild`). Kein SVG, kein HTML, keine Adresse; `werkzeuge/packen.mjs` prüft es mit `werkzeuge/symbol.mjs`. Braucht einen Host, der das Feld kennt; ohne Feld zeigt er zwei Buchstaben |
+| `symbol` | nein | Das Bild des Moduls (zum Veröffentlichen nötig) in Marktplatz, Modul-Liste, Leiste, Desktop und am Handy: ein quadratisches PNG oder WebP als `data:image/png;base64,…`, Grenzen in `jhmod-modul/symbol.json` (`bild`) und `jhmod-modul/bild-pflicht.json`. Setz es mit `werkzeuge/symbol-einsetzen.mjs` ein (Abschnitt „Bild des Moduls“), nicht von Hand. Kein SVG, kein HTML, keine Adresse. Ein Name aus dem Symbolsatz (`satz`, etwa `"film"`) geht zum Ausprobieren, zählt aber nicht als eigenes Bild |
 | `widget` | nein | Kleine Ansicht auf dem Desktop des Hosts (Ansicht 13): `{"groessen": ["2x1"], "vorgabe": "2x1"}`, Größen nur aus `jhmod-modul/widget.json` (`1x1`, `2x1`, `2x2`). Das Modul antwortet auf das Ereignis `widget` in `fn widget` (`docs/ANSICHT.md`, Fassung 13); `werkzeuge/packen.mjs` prüft es mit `werkzeuge/widget.mjs` |
 | `menue` | nein | Rechtsklick-Menü des Moduls an Leiste, Desktop, Kachel und Handy (langes Drücken): Liste von `{"id", "text", "symbol"?, "kuerzel"?, "aus"?, "eintraege"?}` oder `{"trenner": true}`; `symbol` ist ein Name aus `jhmod-modul/symbol.json`, `aus` ein Satz, warum der Eintrag gerade nichts tut. Grenzen nur aus `jhmod-modul/menue.json`. Ein Klick kommt als Ereignis `{"art": "menue", "eintrag": id}` an, in Rust `menue::wahl(&e)`; `werkzeuge/packen.mjs` prüft es mit `werkzeuge/menue.mjs` |
 | `werkzeuge` | ja | Namen der Werkzeuge des Hosts, die das Modul ruft (klein, `a-z0-9_`, beginnt mit Buchstaben); `[]`, wenn keine |
@@ -427,6 +428,26 @@ Beispiel für ein einfaches Modul mit einem Werkzeug und KI-Karte:
 
 `werkzeuge`, `origins`, `faehigkeiten` und `grenzen` sind **Anträge**. Halte sie so klein wie möglich: jeder Eintrag
 ist etwas, das ein Mensch prüfen und freigeben muss.
+
+## Bild des Moduls
+
+Jedes Modul braucht ein eigenes Bild, an dem man es wiedererkennt. Ohne läuft es auf dem eigenen Rechner, lässt sich aber nicht im
+Marktplatz veröffentlichen. Mit einer Kopie des SDK:
+
+```
+node <sdk>/werkzeuge/symbol-einsetzen.mjs . bild.png
+node <sdk>/werkzeuge/symbol-einsetzen.mjs . --zeichen kalender --farben "#ff8a4c,#c2410c"
+node <sdk>/werkzeuge/symbol-einsetzen.mjs . --pfad "M4 7h16v12H4zM8 4v5M16 4v5" --farben "#38bdf8,#0369a1"
+```
+
+- Die erste Zeile nimmt eine fertige Bilddatei: PNG oder WebP, quadratisch, mindestens 128 Pixel Kante, Maße und Größe sonst wie in
+  `jhmod-modul/symbol.json`.
+- Die beiden anderen zeichnen selbst eines, ohne Bildprogramm: eine runde Kachel mit Farbverlauf und weißen Linien. `--zeichen`
+  nimmt einen Namen aus `satz` in derselben Datei, `--pfad` eigene Linien als SVG-Pfad in einem Feld von 24 mal 24.
+- Nimm ein klares Motiv, das zum Zweck passt und auch mit 24 Pixeln noch zu erkennen ist. Keine Schrift, keine Logos und Marken
+  anderer. Es muss auf hellem und dunklem Grund lesbar sein.
+- Hat der Mensch ein eigenes Bild, nimm seins. Sonst such Motiv und Farben selbst aus und sag ihm am Ende, dass er sie ändern
+  lassen kann. Will er später ein anderes, ist es derselbe Befehl.
 
 ## Grenzen
 
@@ -790,6 +811,7 @@ Adresse. Ohne neue Rechte kann so ein Update ohne Menschen hinausgehen. Immer an
 | `jhmod.http_origin_nicht_freigegeben` | Origin nicht in `origins` oder nicht freigegeben | Origin eintragen; Freigabe macht der Mensch |
 | `Antwort::Fehler("zu viele Werkzeugrufe …")` | mehr als `rufeJeEreignis` Rufe in einem Ereignis | Rufe auf mehrere Ereignisse verteilen |
 | Sitzung nimmt nichts mehr an | Rechenbudget, Speicher oder Panik in einem Ereignis | Schleifen begrenzen, kein `unwrap()` auf Daten von außen |
+| Abweisung `bild_fehlt` beim Packen mit Tag oder beim Einreichen | kein eigenes Bild, zu klein oder noch der Platzhalter der Vorlage | Abschnitt „Bild des Moduls“ |
 | `bietet_abweichend` | `bietet` und die Werkzeuge in `schnittstellen/` sind nicht dieselben | `schnittstelle-cli.mjs bietet . --schreiben` |
 | `schnittstelle_bruch` | eine neue Fassung bricht, wer die alte benutzt | Änderung zurücknehmen oder neue Hauptfassung neben der alten |
 | `ki_werkzeug_unbekannt` | Wort mit `_` in Backticks in `ki.md`, das kein Werkzeug der Karte ist | Backticks weg oder Werkzeug in `ki.werkzeuge` aufnehmen |
